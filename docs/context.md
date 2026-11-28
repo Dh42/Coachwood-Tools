@@ -7,6 +7,35 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-28: `legacy:sync` rehearsed on the server
+
+A note on dates: the entries below dated 2026-12-01 to 2026-12-08 were written on 2026-11-27 and 2026-11-28 (see the git history). They were dated wrongly, and so were the migration file names of the same steps. The migration names are left alone, since the server has already run them.
+
+### What happened (verified live, from Lesley's output)
+- **The memory fix works:** the full `legacy:sync` ran to the end on the server, at its 256 MB limit, with each step in its own process.
+- **Run time:** 786.6 s in total. The ASP import (505.6 s) and comparison (177.9 s) are 87% of it. Every other step took under 32 s.
+- **All 21 steps ran.** Every import completed. Every comparison matched except ASP's, below.
+
+### The ASP difference (explained)
+- **What differs:** 4 sales lines and 4 line discounts, all from one order. The old app has the order's lines; this app has none of them. The daily rollups matched.
+- **Why:** the old app saved those lines at 17:35:06 UTC, after the ASP import had already read the sales lines. The import took 505.6 s and finished just before the comparison started at 17:35 (its cutoff is 3 days before that). So the old app, which still runs the ASP tasks, wrote the order between the import and the comparison. The comparison's own note says this: a save after the import started is the two apps both running.
+- **Assumed:** it was an order the old app had held as pending and then processed. The import copied 4 pending orders new this run.
+- **Why it won't happen at the move:** `cutover:move asp-tracker` asks for the old app's ASP tasks to be switched off first, so nothing writes between its import and its comparison.
+
+### Phase 0 gate (plan section 7): signed off
+1. Every carried-over test passes on SQLite and MariaDB: yes (870).
+2. Every comparison matches after an import, on the server: yes, apart from the ASP order explained above.
+3. Every write path sends nothing while writes are off: shown by tests. The three server preview runs were not done separately. Lesley chose to move every group now, so each write path is checked for real by its after-move step instead.
+4. Probe results recorded and reviewed: done in step 2.
+5. `legacy:sync` rehearsed on the server, with its run time: done, 786.6 s.
+6. Lesley signs off: **yes, 2026-11-28.** Lesley has compared the data, accepts the one ASP order, and calls the switch now. Every group moves, all writes come from this app, and bugs are fixed as they are found.
+
+### Open question
+- Should the wrongly dated entries in this log and the other docs be corrected to their real dates? The migration names stay.
+
+### Next step
+Lesley moves every group on the server with `cutover:move`, read-only groups first, then Team Sponsorship, then the listings group, switching each one's tools and tasks off in the old app first, and does each group's after-move steps. Then the next phase: Phase 2 (Pricing Intelligence) was recommended, or Phase 1 (Data foundation), starting with a written plan.
+
 ## 2026-12-08: `legacy:sync` on the server ran out of memory
 
 ### What happened (verified live, from Lesley's output)
