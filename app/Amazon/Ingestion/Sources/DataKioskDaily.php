@@ -59,25 +59,43 @@ class DataKioskDaily extends DataKioskSource
 
     protected function values(array $m): array
     {
+        // A block Amazon returns as null on a row it did send means none that
+        // day: the Reports API and the old weekly report show 0 for the same
+        // ASIN and week (verified live 2026-11-29, compare:amazon-data). A
+        // block not in the query at all is left out, so it stays unknown.
         $values = [];
-        if (self::has($m, 'orders', 'orderedUnitsWithRevenue')) {
+        if (self::empty($m, 'orders', 'orderedUnitsWithRevenue')) {
+            $values += ['ordered_units' => 0, 'ordered_revenue' => 0.0];
+        } elseif (self::has($m, 'orders', 'orderedUnitsWithRevenue')) {
             $values['ordered_units'] = self::int($m['orders']['orderedUnitsWithRevenue']['units'] ?? null);
             if (self::has($m, 'orders', 'orderedUnitsWithRevenue', 'value')) {
                 $values['ordered_revenue'] = self::amount($m, 'orders', 'orderedUnitsWithRevenue', 'value', 'amount');
             }
         }
-        if (self::has($m, 'shippedOrders', 'shippedUnitsWithRevenue')) {
+        if (self::empty($m, 'shippedOrders', 'shippedUnitsWithRevenue')) {
+            $values += ['shipped_units' => 0, 'shipped_revenue' => 0.0];
+        } elseif (self::has($m, 'shippedOrders', 'shippedUnitsWithRevenue')) {
             $values['shipped_units'] = self::int($m['shippedOrders']['shippedUnitsWithRevenue']['units'] ?? null);
             $values['shipped_revenue'] = self::amount($m, 'shippedOrders', 'shippedUnitsWithRevenue', 'value', 'amount');
         }
-        if (self::has($m, 'costs')) {
+        if (self::empty($m, 'costs', 'shippedCogs')) {
+            $values['shipped_cogs'] = 0.0;
+        } elseif (self::has($m, 'costs')) {
             $values['shipped_cogs'] = self::amount($m, 'costs', 'shippedCogs', 'amount');
         }
-        if (self::has($m, 'customerSatisfaction')) {
+        if (self::empty($m, 'customerSatisfaction', 'customerReturns')) {
+            $values['customer_returns'] = 0;
+        } elseif (self::has($m, 'customerSatisfaction')) {
             $values['customer_returns'] = self::int($m['customerSatisfaction']['customerReturns'] ?? null);
         }
 
         return ['values' => $values, 'currency' => $m['shippedOrders']['shippedUnitsWithRevenue']['value']['currencyCode'] ?? $m['orders']['orderedUnitsWithRevenue']['value']['currencyCode'] ?? null];
+    }
+
+    /** True when Amazon sent the block, or the field inside it, as null. */
+    private static function empty(array $m, string $block, string $field): bool
+    {
+        return array_key_exists($block, $m) && ($m[$block] === null || (is_array($m[$block]) && array_key_exists($field, $m[$block]) && $m[$block][$field] === null));
     }
 
     public function publish(string $periodStart, string $periodEnd, array $rows, int $requestId, string $quality, FactWriter $writer): void

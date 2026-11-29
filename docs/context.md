@@ -7,6 +7,30 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-29: Data Kiosk "nothing shipped" read as zero; `amazon:reprocess`
+
+### Verified live (Lesley's server run, counts only)
+- **`compare:products`:** all 6 product tables match (200 products, 554 group members, 200 catalog attributes).
+- **Forecast:** 13,008 matched rows, all within 0.5%. The gate passes for it.
+- **`sales_weekly`:** 49 rows are outside 0.5%, spread over the weeks of 2026-10-04 to 11-08. Every difference is on the shipped fields, and all 147 are "none here".
+- **The cause, checked in the local copy:** the old app's weekly report has 0 shipped for those rows. Data Kiosk sends `shippedOrders: null` on a day with orders but no shipments, and the first parser stored that as unknown. Both sides mean nothing shipped, so no figure was wrong.
+- **Old-only rows:** all 138 are all zeros. These are ASINs with no activity that week, which Data Kiosk leaves out. They aren't gaps.
+
+### What changed
+- **`DataKioskDaily`:** a block Amazon sends as null on a row it did send (orders, shipped orders, shipped COGS, returns) is stored as 0. A block that wasn't asked for stays unknown.
+- **`WeeklyCosts`:** missing shipped units become 0, as in the old NRP pull.
+- **New `amazon:reprocess <source>`:** reads the saved documents again with the current parser, oldest first, as new ledger requests. It calls nothing at Amazon. Changing unknown to 0 isn't a restatement, so it writes no revision.
+- **Test:** `test_a_data_kiosk_block_sent_empty_is_zero_and_saved_documents_can_be_read_again`. It fails on the old parser.
+
+### Test status
+1,098 tests pass, and Pint is clean.
+
+### Next step
+After the deploy, Lesley runs:
+- `amazon:reprocess data-kiosk-daily`, which covers the 22 backfill documents and the history grab
+- `compare:amazon-data`, where `sales_weekly` should now pass
+- `cutover:move products`
+
 ## 2026-11-29: Phase 1 server run; comparison detail and forecast confirmation
 
 ### Verified live (Lesley's server run, counts only)

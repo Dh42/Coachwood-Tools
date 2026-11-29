@@ -59,7 +59,8 @@ class WeeklyCosts extends DataKioskSource
     protected function values(array $m): array
     {
         $values = [];
-        $units = self::int($m['shippedOrders']['shippedUnitsWithRevenue']['units'] ?? null);
+        // As the old NRP pull: no shipped units on a row Amazon sent is 0 units.
+        $units = self::int($m['shippedOrders']['shippedUnitsWithRevenue']['units'] ?? null) ?? 0;
         if (self::has($m, 'shippedOrders')) {
             $values['shipped_units'] = $units;
             $values['shipped_revenue'] = self::amount($m, 'shippedOrders', 'shippedUnitsWithRevenue', 'value', 'amount');

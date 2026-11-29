@@ -374,6 +374,7 @@ Every Amazon pull for later tools goes through one pipeline (`App\Amazon\Ingesti
 $PHP amazon:ingest vendor-sales-daily                      # the usual window
 $PHP amazon:ingest vendor-sales-daily --from=2026-10-01 --to=2026-10-31
 $PHP amazon:ingest-release 123                             # publish quarantined coverage #123
+$PHP amazon:reprocess data-kiosk-daily                     # re-read saved documents after a parser fix (no Amazon calls)
 ```
 
 ### Data Reliability (`/tools/data-reliability`, `tool.data-reliability`)

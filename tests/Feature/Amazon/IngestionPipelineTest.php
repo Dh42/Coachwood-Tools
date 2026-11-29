@@ -321,6 +321,32 @@ class IngestionPipelineTest extends TestCase
         $this->assertSame([['2026-01-01', '2026-01-02'], ['2026-01-04', '2026-01-05'], ['2026-01-06', '2026-01-06']], array_map(fn (Window $w) => [$w->from(), $w->to()], $windows));
     }
 
+    public function test_a_data_kiosk_block_sent_empty_is_zero_and_saved_documents_can_be_read_again(): void
+    {
+        // Verified live 2026-11-29: Data Kiosk sends shippedOrders as null on a day nothing shipped,
+        // where the old weekly report says 0. The first parser stored "unknown".
+        $day = fn (string $d) => json_encode(['startDate' => $d, 'endDate' => $d, 'metrics' => [['groupByKey' => ['asin' => self::A], 'metrics' => [
+            'orders' => ['orderedUnitsWithRevenue' => ['units' => 4, 'value' => ['amount' => 40, 'currencyCode' => 'CAD']]],
+            'shippedOrders' => null, 'costs' => ['shippedCogs' => null], 'customerSatisfaction' => null,
+        ]]]]);
+        $this->amazon->push(FetchResult::ok($day('2026-10-05')."\n".$day('2026-10-06')."\n"));
+        $this->artisan('amazon:backfill-daily', ['--from' => '2026-10-05', '--to' => '2026-10-06'])->assertSuccessful();
+
+        $fact = $this->fact(self::A, '2026-10-05');
+        $this->assertSame([4, 0, 0, 0], [(int) $fact->ordered_units, $fact->shipped_units, (int) $fact->shipped_cogs, $fact->customer_returns]);
+        $this->assertEquals(0.0, (float) $fact->shipped_revenue);
+
+        // Facts stored by the first parser are put right from the saved document, with no Amazon call.
+        DB::table('amazon_asin_daily_facts')->update(['shipped_units' => null, 'shipped_revenue' => null, 'shipped_cogs' => null]);
+        $this->artisan('amazon:reprocess', ['source' => 'data-kiosk-daily'])->expectsOutputToContain('1 saved document(s)')->assertSuccessful();
+
+        $this->assertSame(1, count($this->amazon->requests), 'Nothing fetched.');
+        $this->assertSame(0, $this->fact(self::A, '2026-10-06')->shipped_units);
+        $this->assertSame(1, DB::table('amazon_report_requests')->where('source_system', 'reprocess')->count());
+        $this->assertSame(0, DB::table('amazon_fact_revisions')->count(), 'Unknown to zero is not a restatement.');
+        $this->assertSame([], Coverage::blocking('sales_daily', 'DAY', CarbonImmutable::parse('2026-10-05'), CarbonImmutable::parse('2026-10-06')));
+    }
+
     public function test_the_history_grab_loads_through_the_ledger_once(): void
     {
         Storage::disk('local')->put('amazon/history-2024/manifest.json', json_encode(['queries' => [
