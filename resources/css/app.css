@@ -1577,6 +1577,20 @@
         box-shadow: inset 3px 0 0 var(--tone, transparent);
     }
 
+    /* Long titles wrap to two lines at most, so the price columns stay in view. */
+    .pm-table td.pm-product {
+        min-width: 16rem;
+        max-width: 26rem;
+    }
+
+    .pm-table td.pm-product > a {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        white-space: normal;
+    }
+
     .pm-table td.pm-cell {
         color: var(--tone);
         font-weight: var(--weight-semibold);

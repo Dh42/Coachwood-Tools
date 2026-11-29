@@ -125,8 +125,8 @@
                     @forelse ($rows as ['p' => $p, 'flags' => $flags, 'cats' => $cats])
                         @php $flagged = Categorizer::isFlagged($flags); $tone = $rowTone($flags); @endphp
                         <tr class="pm-row {{ $tone ? 'tone-'.$tone : '' }}" data-flagged="{{ $flagged ? 1 : 0 }}" data-cats="{{ implode(' ', $cats) }}" data-asin="{{ $p['asin'] }}" @unless ($flagged) hidden @endunless>
-                            <td>
-                                <a href="https://www.amazon.ca/dp/{{ $p['asin'] }}" target="_blank" rel="noopener">{{ $p['title'] }}</a>
+                            <td class="pm-product">
+                                <a href="https://www.amazon.ca/dp/{{ $p['asin'] }}" target="_blank" rel="noopener" title="{{ $p['title'] }}">{{ $p['title'] }}</a>
                                 <div class="muted text-xs mono">{{ $p['asin'] }}{{ $p['sku'] ? ' · '.$p['sku'] : '' }}</div>
                             </td>
                             <td class="num muted">{{ $p['list'] === null ? '—' : '$'.number_format($p['list'], 2) }}</td>

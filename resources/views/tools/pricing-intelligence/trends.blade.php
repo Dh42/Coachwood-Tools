@@ -98,7 +98,7 @@
                 if (!canvas || !points.length) return;
                 window.themedChart(canvas, {
                     type: 'line',
-                    data: { labels: points.map((p) => p.date), datasets: [{ data: points.map((p) => p.count), toneKey: tones[cat], fill: true, tension: 0.15, pointRadius: 3, pointHoverRadius: 5 }] },
+                    data: { labels: points.map((p) => p.date), datasets: [{ data: points.map((p) => p.count), toneKey: tones[cat], tension: 0.15, borderWidth: 2, pointRadius: 2, pointHoverRadius: 5 }] },
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,

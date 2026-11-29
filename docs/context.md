@@ -193,7 +193,21 @@ On the server, the first `legacy:import-price-monitor` copied 106 scan runs, 54,
   - the figures catching a change of category
 
   The plan counted 41 tests for this step; with the near-cost alert's 11 moved here from step 7, and the 5 products tests left out, it's 46.
-- **A local mishap:** I ran `migrate:fresh --env=testing` with no `.env.testing`, so it reset the local development database (`coachwood_tools` in the Docker container). That database is disposable, and the restored old copy (`tools_db`) was untouched. It was rebuilt with `legacy:sync` from the restored copy.
+- **A local mishap:** I ran `migrate:fresh --env=testing` with no `.env.testing`, so it reset the local development database (`coachwood_tools` in the Docker container). That database is disposable, and the restored old copy (`tools_db`) was untouched. It was rebuilt with `legacy:sync` from the restored copy: every import ran and every comparison matched.
+
+### Verified on the local restored copy (counts only)
+- **`compare:price-monitor`:** all five sections matched, including "dashboard figures, every run" for 102 runs, in 5.3 s at 70 MB under a 256M limit.
+- **Pages, rendered as an admin from the real data:**
+  - **Dashboard:** 132 products, 82 flagged. The flagged CSV has the same 82 rows plus its header.
+  - **Trends:** "all time" draws 9 charts.
+  - **Alert settings:** renders.
+- **In headless Chrome with real clicks** (no console errors):
+  - Flagged/All shows 82 or 132 rows. The Below cost tile shows the 38 its count says.
+  - A click on a trend point opens its drilldown, and the table view lists 102 runs.
+  - The old URL redirects.
+- **Fixed after the screenshots:**
+  - Long product titles pushed the price columns out of view. Titles now wrap to two lines.
+  - The trend charts' solid fills were heavy. They are lines now.
 
 ### Test status
 987 pass (parallel), Pint is clean, and the assets build.
