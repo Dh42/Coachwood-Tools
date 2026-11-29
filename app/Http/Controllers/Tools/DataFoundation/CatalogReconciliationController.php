@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tools\DataFoundation;
 
 use App\Amazon\Catalog\CatalogReconciliation;
 use App\Amazon\Catalog\UnitSpecs;
+use App\Cutover\Cutover;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,8 +13,8 @@ use Illuminate\View\View;
 
 /**
  * Catalog Reconciliation (spec 12.3): every ASIN from every source and
- * where it is missing, plus unit spec editing (spec 7.3). Products
- * themselves are still edited in the old app (Phase 1 plan, default 1).
+ * where it is missing, plus unit spec editing (spec 7.3). Products are
+ * edited on the Products page once the `products` group moves.
  */
 class CatalogReconciliationController extends Controller
 {
@@ -38,6 +39,7 @@ class CatalogReconciliationController extends Controller
             'flags' => CatalogReconciliation::FLAGS,
             'filters' => compact('flag', 'status', 'search'),
             'refreshedAt' => DB::table('catalog_asins')->max('updated_at'),
+            'productsEditable' => Cutover::hasMoved('products') && $request->user()->can('tool.products'),
         ]);
     }
 

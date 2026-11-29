@@ -15,7 +15,7 @@ class LegacyImportProductsCommand extends Command
     protected $signature = 'legacy:import-products
         {--dry-run : Do the whole import, report it, then roll it back}';
 
-    protected $description = 'Copy products and sc_products from the old app, IDs preserved (the old app\'s copies win until Phase 1)';
+    protected $description = 'Copy products, their groups, case packs and catalog attributes, and sc_products, from the old app (until their cutover groups move)';
 
     public function handle(): int
     {
@@ -27,7 +27,24 @@ class LegacyImportProductsCommand extends Command
             $this->line('sc_products is skipped: the listings tools have moved, so Sync Products here keeps it.');
         }
 
-        $report = MirrorImports::run($tables, (bool) $this->option('dry-run'), array_intersect_key(MirrorImports::PRODUCTS_UNIQUE_KEYS, $tables));
+        // Once the products group has moved, this app owns the product tables (decision 2026-11-29).
+        $productsMoved = Cutover::hasMoved('products');
+        if ($productsMoved) {
+            $tables = array_diff_key($tables, array_flip(MirrorImports::PRODUCT_OWNED));
+            $this->line('The product tables are skipped: the products group has moved, so they are edited here.');
+        }
+        if ($tables === []) {
+            $this->info('Nothing left to copy.');
+
+            return self::SUCCESS;
+        }
+
+        $report = MirrorImports::run(
+            $tables,
+            (bool) $this->option('dry-run'),
+            array_intersect_key(MirrorImports::PRODUCTS_UNIQUE_KEYS, $tables),
+            $productsMoved ? null : fn () => ['product_catalog_attributes' => MirrorImports::copyCatalogAttributes()],
+        );
 
         $this->table(['Table', 'Rows in old app', 'New here', 'Updated', 'Removed here'], collect($report)->map(
             fn (array $counts, string $table) => [$table, $counts['read'], $counts['new'], $counts['updated'], $counts['removed']],

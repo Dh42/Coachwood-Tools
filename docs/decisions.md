@@ -8,7 +8,9 @@ Lesley: "lets go ahead with finishing phase 1", while Phase 2's two weeks of sha
 
 | Topic | Decision | Replaces |
 | --- | --- | --- |
-| Every ASIN gets a row | In a new `catalog_asins` table, not in `products`. Products stay copies of the old app's, edited there until Phase 3 (default 1) | Spec 7.3: rows added to `products` |
+| Product editing | **Moves to this app** (Lesley, answering question 1). The new Products page (`/tools/products`) ports the old Price Monitor products page and its Vendor Central import unchanged. It is read-only until `cutover:move products`, which copies the product tables one last time and checks them; after that `legacy:import-products` stops copying them. The old app's Amazon tools keep their own copy until Phase 3 | Phase 1 plan default 1 (edited in the old app until Phase 3) |
+| Every ASIN gets a row | In a new `catalog_asins` table, with a link to its product when there is one. An untracked ASIN has an "Add product" link | Spec 7.3: rows added to `products` |
+| Unit spec CSV | The layout `asin, form, flavour, gtin, unit_basis, units_per_pack, total_servings, total_volume_ml, net_weight_g, ship_weight_g` (Lesley, answering question 2) | |
 | Unit specs and shipping weight | In `product_unit_specs`, keyed by ASIN and versioned by date. Edited on Catalog Reconciliation or uploaded as a CSV | Spec 7.3: `ship_weight_g` on `products` |
 | Product families | The old app's product groups, copied with the products. The family is the "Product Line" dimension | |
 | Daily sales source | The Reports API daily report, the same source as the old app's weekly report. Data Kiosk daily only backfills days the report can't reach | |

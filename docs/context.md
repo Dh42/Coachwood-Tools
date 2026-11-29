@@ -7,6 +7,58 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-29: product editing moves here; unit spec CSV approved
+
+### What changed
+Lesley answered the Phase 1 questions:
+1. Move product editing here.
+2. The unit spec CSV layout works.
+
+Decisions: "Phase 1 built in one pass" now holds both answers.
+- **Products page** (`/tools/products`, tool `products`): the old Price Monitor products page, ported:
+  - add, edit and retire products
+  - case packs
+  - the Vendor Central import, with catalog attributes and group seeding
+  - `products:import-mrp-cogs`
+- **Old code copied unchanged:**
+  - `VendorCentralCatalogImportParser`, `MrpCogsImporter`
+  - `GroupSeeder`, `CatalogImportService`
+  - the product group, catalog attribute and case pack models
+  - their tests: 28 unit tests, the import feature test, and the 5 products-page tests now in `ProductsPageTest`. Only route names changed, plus marking the group moved.
+- **New package:** `phpoffice/phpspreadsheet` ^5.9, the old app's version.
+- **New tables:** `product_catalog_attributes` and `product_case_pack_history`, as in the old app.
+- **Cutover group `products`:**
+  - The page is read-only until `cutover:move products`, which runs `legacy:import-products` once more, then `compare:products`.
+  - Once the group has moved, `legacy:import-products` skips `products`, the group tables, case packs and catalog attributes.
+  - The COGS import refuses to save before the move.
+- **`/tools/price-monitor/products`** now redirects to `/tools/products`.
+- **Links:**
+  - The Pricing dashboard links to Products once the group has moved.
+  - An untracked ASIN in Catalog Reconciliation gets an "Add product" link.
+- **Bug fixed before release:** the PO view migration now drops the view first. `migrate:fresh` drops tables but not views, so a second fresh migrate on MariaDB failed. The local MariaDB test run caught it.
+
+### Test status
+1,095 tests pass on SQLite (parallel), and Pint is clean. The 94 Phase 1 and products tests pass on local MariaDB 10.11, including a re-migrate over an existing view.
+
+### Verified locally (restored copy, counts only)
+- **`legacy:import-products`:** 0.3 s, 69 MB under 256M:
+  - 200 products
+  - 5 dimensions
+  - 85 groups
+  - 554 members
+  - 200 catalog attributes
+  - 0 case packs
+- **`compare:products`:** everything matches.
+- **Pages:** Products and a product page render, with no sideways scroll at 1440 px or 390 px.
+
+### Open questions
+None.
+
+### Next step
+1. Lesley commits and pushes, then runs the server list in the reply.
+2. Once the products page has been checked, Lesley runs `cutover:move products`.
+3. After that, products are edited only here.
+
 ## 2026-11-29: Phase 1 (data foundation) built in one pass
 
 ### What changed

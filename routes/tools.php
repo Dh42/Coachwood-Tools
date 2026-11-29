@@ -12,6 +12,7 @@ use App\Http\Controllers\Tools\PriceMonitor\AlertSettingsController as PriceMoni
 use App\Http\Controllers\Tools\PriceMonitor\DashboardController as PriceMonitorDashboardController;
 use App\Http\Controllers\Tools\PriceMonitor\PriceEventController;
 use App\Http\Controllers\Tools\PriceMonitor\TrendController as PriceMonitorTrendController;
+use App\Http\Controllers\Tools\ProductController;
 use App\Http\Controllers\Tools\StockoutController;
 use App\Http\Controllers\Tools\TeamAppStatsController;
 use App\Http\Controllers\Tools\TeamSponsorshipController;
@@ -100,6 +101,9 @@ Route::middleware(['auth', 'permission:tool.pricing-intelligence'])
         Route::post('/alert-settings/test-send', [PriceMonitorAlertSettingsController::class, 'sendTest'])->name('alert-settings.test-send');
     });
 
+// The old products page moved to Products (decision 2026-11-29).
+Route::redirect('tools/price-monitor/products', '/tools/products', 301);
+
 Route::get('tools/price-monitor/{path?}', function (Request $request, string $path = '') {
     $path = in_array($path, ['export', 'trends', 'trends/drilldown', 'alert-settings'], true) ? '/'.$path : '';
     $query = $request->getQueryString();
@@ -183,4 +187,17 @@ Route::middleware(['auth', 'permission:tool.catalog-reconciliation'])
         Route::post('/unit-specs/upload', [CatalogReconciliationController::class, 'upload'])->name('unit-specs.upload');
         Route::get('/asins/{asin}/unit-spec', [CatalogReconciliationController::class, 'edit'])->name('unit-spec.edit');
         Route::put('/asins/{asin}/unit-spec', [CatalogReconciliationController::class, 'update'])->name('unit-spec.update');
+    });
+
+// Products (decision 2026-11-29: product editing moves here). Writes open once the `products` group moves.
+Route::middleware(['auth', 'permission:tool.products'])
+    ->prefix('tools/products')
+    ->name('tools.products.')
+    ->group(function () {
+        Route::get('/', [ProductController::class, 'index'])->name('index');
+        Route::post('/', [ProductController::class, 'store'])->name('store');
+        Route::post('/import', [ProductController::class, 'import'])->name('import');
+        Route::get('/{product}/edit', [ProductController::class, 'edit'])->name('edit');
+        Route::put('/{product}', [ProductController::class, 'update'])->name('update');
+        Route::patch('/{product}/toggle-active', [ProductController::class, 'toggleActive'])->name('toggle-active');
     });

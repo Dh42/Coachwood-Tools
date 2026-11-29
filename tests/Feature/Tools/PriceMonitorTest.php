@@ -14,7 +14,7 @@ use Tests\TestCase;
 /**
  * Ported from the old app's PriceMonitorTest (Phase 2 plan, step 3), on the
  * renamed tool (Pricing Intelligence) and the new table. Its five products
- * page tests move with the products page in Phase 1.
+ * page tests moved with the products page to ProductsPageTest (decision 2026-11-29).
  */
 class PriceMonitorTest extends TestCase
 {
@@ -139,7 +139,8 @@ class PriceMonitorTest extends TestCase
         $this->get('/tools/price-monitor?date=2026-11-01')->assertStatus(301)->assertRedirect('/tools/pricing-intelligence?date=2026-11-01');
         $this->get('/tools/price-monitor/trends?range=90')->assertRedirect('/tools/pricing-intelligence/trends?range=90');
         $this->get('/tools/price-monitor/alert-settings')->assertRedirect('/tools/pricing-intelligence/alert-settings');
-        $this->get('/tools/price-monitor/products')->assertRedirect('/tools/pricing-intelligence');
+        // The products page moved to Products (decision 2026-11-29).
+        $this->get('/tools/price-monitor/products')->assertRedirect('/tools/products');
     }
 
     public function test_the_dashboard_says_which_app_scanned_and_links_to_the_old_products_page(): void

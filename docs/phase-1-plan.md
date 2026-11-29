@@ -50,7 +50,7 @@ All times UTC. The old app's SP-API work runs from 00:00 to 08:30, so these star
 
 ## 4. Defaults used (change any of them)
 
-1. **Products stay edited in the old app** until Phase 3 rebuilds its tools, and keep syncing across. Spec 7.3 wants every ASIN in `products`, but the products copy mirrors the old app and would delete rows added here. So every ASIN goes in `catalog_asins` instead, with a link to its product when there is one. `ship_weight_g` and the unit fields live in `product_unit_specs`, keyed by ASIN.
+1. **Products move here** (Lesley, 2026-11-29). The Products page ports the old products page and Vendor Central import. It is read-only until `cutover:move products`; then `legacy:import-products` stops copying `products`, the product groups, case packs and catalog attributes. Every ASIN any source returns is also kept in `catalog_asins`. `ship_weight_g` and the unit fields live in `product_unit_specs`, keyed by ASIN.
 2. **Vendor code.** The sales and inventory reports don't split by vendor code, so facts store `ALL`. Data Kiosk can split them (Z3091, GQ8J9, `UNKNO`) if Phase 3 needs it.
 3. **Daily sales come from the Reports API,** the same source as the old app's weekly report, so the gate compares like with like. Data Kiosk is used only to backfill days the Reports API can't reach.
 4. **Jobs.** Each source runs as a scheduled command, not a queued job: run history stays in `scheduled_task_runs` (spec 7.1), and a failed run emails admins through the scheduler.
@@ -67,8 +67,8 @@ All times UTC. The old app's SP-API work runs from 00:00 to 08:30, so these star
 | A simulated failed report yields `missing` and blocks the forecast | Test `test_a_failed_request_records_missing_and_blocks_those_periods` |
 | A restated value produces a revision row | Test `test_a_restated_value_is_published_with_a_revision_row` |
 
-## 6. Open questions (defaults in use)
+## 6. Questions, answered 2026-11-29
 
-1. Default 1: products edited in the old app until Phase 3. Or move product editing here now?
-2. Unit specs: who fills them in, and does the CSV layout suit? (Upload columns: `asin, form, flavour, gtin, unit_basis, units_per_pack, total_servings, total_volume_ml, net_weight_g, ship_weight_g`.)
-3. Shopify sales history as a seasonal prior (spec 9.2): left for Phase 3, where the forecast uses it.
+1. Product editing moves here (default 1 replaced; see section 4).
+2. The unit spec CSV layout is approved.
+3. Shopify sales history as a seasonal prior: left for Phase 3.

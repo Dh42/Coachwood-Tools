@@ -91,6 +91,20 @@ return [
                 'Before `tools.biosteel.com` moves here, copy the image files (README, VC Image Manager).',
             ],
         ],
+        // Decision 2026-11-29: product editing moves here. Until this group
+        // moves, legacy:import-products copies the old app's product tables
+        // over this app's nightly, and the Products page is read-only.
+        'products' => [
+            'label' => 'Products (the Vendor Central product list, groups, case packs, catalog attributes)',
+            'tools' => ['products'],
+            'imports' => ['legacy:import-products'],
+            'compares' => ['compare:products'],
+            'task_prefixes' => ['products:'],
+            'after_move' => [
+                'From now on, edit products only here. The old app\'s Amazon tools (POs, forecasts, NRP, PPM, Deal Funding, Geo Sales, Sales Trends, Birdseye) keep reading the old app\'s copy until Phase 3 rebuilds them, so change COGS or cost in both apps if those tools need it.',
+                'Tell anyone who edits products to stop using the old app\'s Price Monitor > Manage Products page: its changes no longer reach this app.',
+            ],
+        ],
         // Phase 2. Moves at the end of Phase 3, when the old tools that read
         // price_checks have been rebuilt (decision 2026-11-29). Until then the
         // old app scans Amazon.ca and legacy:import-price-monitor copies it hourly.

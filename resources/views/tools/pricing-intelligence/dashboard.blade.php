@@ -45,7 +45,11 @@
         <a class="btn btn-sm" href="{{ route('tools.pricing-intelligence.events.index') }}">{{ __('Price events') }}</a>
         <a class="btn btn-sm" href="{{ route('tools.pricing-intelligence.trends.index') }}">{{ __('Trends') }}</a>
         <a class="btn btn-sm" href="{{ route('tools.pricing-intelligence.alert-settings.index') }}">{{ __('Alert settings') }}</a>
-        <a class="btn btn-sm" href="{{ config('pricing.old_products_url') }}" target="_blank" rel="noopener" title="{{ __('Products are edited in the old app until Phase 1') }}">{{ __('Manage products (old app)') }}</a>
+        @if (\App\Cutover\Cutover::hasMoved('products'))
+            <a class="btn btn-sm" href="{{ route('tools.products.index') }}">{{ __('Manage products') }}</a>
+        @else
+            <a class="btn btn-sm" href="{{ config('pricing.old_products_url') }}" target="_blank" rel="noopener" title="{{ __('Products are edited in the old app until the products group moves') }}">{{ __('Manage products (old app)') }}</a>
+        @endif
     </x-slot:actions>
 
     <div id="pm-run-notice" class="mb-4">

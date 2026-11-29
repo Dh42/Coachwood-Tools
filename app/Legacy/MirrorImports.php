@@ -23,7 +23,14 @@ final class MirrorImports
         'product_group_dimensions' => ['id', 'slug', 'name', 'sort_order', 'created_at', 'updated_at'],
         'product_groups' => ['id', 'dimension_id', 'slug', 'name', 'sort_order', 'created_at', 'updated_at'],
         'product_group_members' => ['id', 'group_id', 'asin', 'assigned_by', 'created_at'],
+        'product_case_pack_history' => ['id', 'asin', 'case_pack', 'effective_from', 'created_by', 'created_at'],
     ];
+
+    /** The product tables that stop being copied once the `products` group moves (decision 2026-11-29). */
+    public const PRODUCT_OWNED = ['products', 'product_group_dimensions', 'product_groups', 'product_group_members', 'product_case_pack_history'];
+
+    /** Keyed by ASIN, not id, so copied by copyCatalogAttributes(), after `products`. */
+    public const CATALOG_ATTRIBUTES = ['asin', 'parent_asin', 'is_parent', 'brand', 'product_type', 'servings_per_unit', 'status', 'first_seen_at', 'last_seen_at', 'created_at', 'updated_at'];
 
     /** @var array<string, list<string>> second unique keys of PRODUCTS tables that this app can also write */
     public const PRODUCTS_UNIQUE_KEYS = ['sc_products' => ['sku']];
@@ -106,7 +113,45 @@ final class MirrorImports
      * @param  array<string, list<string>>  $uniqueKeys  table => its second unique key
      * @return array<string, array{read: int, new: int, updated: int, removed: int}>
      */
-    public static function run(array $tables, bool $dryRun = false, array $uniqueKeys = []): array
+    /**
+     * Makes `product_catalog_attributes` an exact copy of the old app's,
+     * matched on ASIN (its primary key). Rows for ASINs not in `products`
+     * here are skipped (the foreign key).
+     *
+     * @return array{read: int, new: int, updated: int, removed: int}
+     */
+    public static function copyCatalogAttributes(): array
+    {
+        $legacy = DB::connection('legacy');
+        $db = DB::connection();
+        $report = ['read' => 0, 'new' => 0, 'updated' => 0, 'removed' => 0];
+        $products = $db->table('products')->pluck('asin')->flip();
+        $existing = $db->table('product_catalog_attributes')->pluck('asin')->flip();
+        $seen = [];
+
+        $legacy->table('product_catalog_attributes')->select(self::CATALOG_ATTRIBUTES)->orderBy('asin')
+            ->chunk(1000, function ($rows) use ($db, $products, $existing, &$seen, &$report) {
+                $rows = $rows->filter(fn ($r) => isset($products[$r->asin]));
+                foreach ($rows as $r) {
+                    $seen[$r->asin] = true;
+                    isset($existing[$r->asin]) ? $report['updated']++ : $report['new']++;
+                }
+                $report['read'] += $rows->count();
+                if ($rows->isNotEmpty()) {
+                    $db->table('product_catalog_attributes')->upsert($rows->map(fn ($r) => (array) $r)->all(), ['asin'], array_slice(self::CATALOG_ATTRIBUTES, 1));
+                }
+            });
+
+        $gone = array_values(array_diff($existing->keys()->all(), array_keys($seen)));
+        foreach (array_chunk($gone, 500) as $chunk) {
+            $db->table('product_catalog_attributes')->whereIn('asin', $chunk)->delete();
+        }
+        $report['removed'] = count($gone);
+
+        return $report;
+    }
+
+    public static function run(array $tables, bool $dryRun = false, array $uniqueKeys = [], ?\Closure $after = null): array
     {
         $legacy = DB::connection('legacy');
         $db = DB::connection();
@@ -121,6 +166,8 @@ final class MirrorImports
             foreach ($cleared as $table => $count) {
                 $report[$table]['removed'] += $count;
             }
+            // Further copies in the same transaction, e.g. tables keyed on something other than id.
+            $report += $after === null ? [] : $after();
         } catch (\Throwable $e) {
             $db->rollBack();
 

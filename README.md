@@ -398,9 +398,26 @@ Every ASIN from every source, and what each is missing (spec 12.3). The gaps it 
 
 `catalog:refresh` fills `catalog_asins` with every ASIN any source returned. Unit specs (`product_unit_specs`, by ASIN, versioned by date) are edited per ASIN or uploaded as a CSV with an `asin` column. Products themselves are still edited in the old app.
 
+### Products (`/tools/products`, `tool.products`)
+
+The Vendor Central (.ca) product list. Lesley decided on 2026-11-29 that product editing moves here. It ports the old Price Monitor products page with its rules unchanged:
+- **Add, edit, retire:** a product without a SKU can't be reactivated, and product types become UPPER_SNAKE_CASE.
+- **Case packs:** dated history, kept in `product_case_pack_history`.
+- **Vendor Central import:** an unmodified bulk listing export (.xlsm or .xlsx). It updates by ASIN and never changes `active` or `cogs` (A.3). It refreshes `product_catalog_attributes` and seeds the product groups for new products.
+- **`products:import-mrp-cogs`:** loads COGS from the MRP workbook.
+
+**Read-only until `cutover:move products`** (group `products` in `config/cutover.php`). Before that, `legacy:import-products` copies the old app's list over this one every night. The move:
+1. copies the tables one last time
+2. runs `compare:products`, which hashes every product table on both sides
+3. switches the page on
+
+The old app's Amazon tools keep their own product list until Phase 3, so a change to cost or COGS they need must be made there too.
+
 ### Shared product lists
 
-`products` (Vendor Central, .ca), `sc_products` (Seller Central, US) and the product groups (`product_group_dimensions`, `product_groups`, `product_group_members`) are copies of the old app's tables. They stay copies until Phase 3: Phase 1 plan, default 1. `legacy:import-products` mirrors them, IDs included, and runs daily at 00:30 UTC as the "Products Sync From Old App" task. The SC Listings Editor's Sync Products also writes `sc_products`; a SKU it added that the old app has under another ID is removed before the mirror, which then brings the old app's row in.
+`products` (Vendor Central, .ca), its product groups, case packs and catalog attributes, and `sc_products` (Seller Central, US) are copies of the old app's tables. `legacy:import-products` mirrors them, IDs included, and runs daily at 00:30 UTC as the "Products Sync From Old App" task.
+- **Once moved:** after `cutover:move products`, the product tables are skipped and edited on Products. After the listings group moves, `sc_products` is skipped too.
+- **SC Sync Products:** it also writes `sc_products`. A SKU it added that the old app has under another ID is removed before the mirror, which then brings the old app's row in.
 
 ## Imports from the old app
 

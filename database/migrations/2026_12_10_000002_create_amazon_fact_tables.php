@@ -153,6 +153,8 @@ return new class extends Migration
         });
 
         // The latest snapshot of each PO line (spec 7.2: "a latest-state view, as today").
+        // migrate:fresh drops tables but not views, so drop any left from before.
+        DB::statement('DROP VIEW IF EXISTS amazon_po_lines_latest');
         DB::statement('CREATE VIEW amazon_po_lines_latest AS SELECT l.* FROM amazon_po_lines l INNER JOIN (SELECT po_number, asin, MAX(id) AS max_id FROM amazon_po_lines GROUP BY po_number, asin) m ON m.max_id = l.id');
 
         // Amazon's own weekly and monthly sales report, kept to reconcile the

@@ -10,9 +10,10 @@
     $sourceLabel = ['sales' => __('Sales'), 'inventory' => __('Inventory'), 'forecast' => __('Forecast'), 'purchase_orders' => __('POs'), 'price_monitor' => __('Price scan'), 'products' => __('Products')];
 @endphp
 <x-layouts.app title="Catalog Reconciliation" heading="Catalog Reconciliation" breadcrumb="Amazon · Data" :flash-inline="true">
-    <x-slot:subtitle>{{ __('Every ASIN from Amazon\'s sales, inventory, forecast and POs, the price scan and the product list, with what each one is missing. Products are still edited in the old app.') }}</x-slot:subtitle>
+    <x-slot:subtitle>{{ __('Every ASIN from Amazon\'s sales, inventory, forecast and POs, the price scan and the product list, with what each one is missing. Add or edit products on the Products page.') }}</x-slot:subtitle>
     <x-slot:actions>
         <x-tour-button id="cr-tour-btn" :steps="$tourSteps" />
+        @can('tool.products')<a class="btn btn-sm" href="{{ route('tools.products.index') }}">{{ __('Products') }}</a>@endcan
         @if ($refreshedAt)<x-freshness-badge :updated-at="\Illuminate\Support\Carbon::parse($refreshedAt)" :stale-after-hours="26" />@endif
     </x-slot:actions>
 
@@ -90,6 +91,9 @@
                             </div></td>
                             <td>
                                 <a class="btn btn-sm" href="{{ route('tools.catalog-reconciliation.unit-spec.edit', $r->asin) }}">{{ $r->spec ? __('Edit') : __('Add') }}</a>
+                                @if ($r->status === 'untracked' && $productsEditable)
+                                    <a class="btn btn-sm" href="{{ route('tools.products.index', ['asin' => $r->asin]) }}#pr-add">{{ __('Add product') }}</a>
+                                @endif
                                 @if ($r->spec)<div class="muted text-xs">{{ collect([$r->spec->form, $r->spec->units_per_pack ? $r->spec->units_per_pack.' × '.($r->spec->unit_basis ?? '?') : null])->filter()->implode(' · ') }}</div>@endif
                             </td>
                         </tr>
