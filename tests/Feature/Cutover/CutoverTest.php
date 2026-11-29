@@ -15,6 +15,7 @@ use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
+use Tests\Support\LegacyProductGroups;
 use Tests\TestCase;
 
 /**
@@ -136,6 +137,7 @@ class CutoverTest extends TestCase
             $t->dateTime('synced_at');
             $t->timestamp('created_at')->nullable();
         });
+        LegacyProductGroups::create();
         ScProduct::create(['asin' => 'B9', 'sku' => 'SKU-SYNCED-HERE', 'title' => 'Made-up Listing', 'status' => 'Active', 'synced_at' => now()]);
         Cutover::markMoved('listings');
 

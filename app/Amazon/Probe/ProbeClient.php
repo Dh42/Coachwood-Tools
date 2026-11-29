@@ -7,8 +7,9 @@ use LogicException;
 
 /**
  * The shared SP-API client, restricted to reads. Every GET is allowed. The
- * only POSTs allowed create a report or a Data Kiosk query, which read data
- * and change nothing on the account. Anything else (for example the
+ * only POSTs allowed create a report or a Data Kiosk query, or search
+ * Subscribe & Save metrics, which read data and change nothing on the
+ * account. Used by the probe, the history grab and Phase 1 ingestion. Anything else (for example the
  * inherited patchListing()) throws before a request is sent.
  */
 class ProbeClient extends SpApiClient
@@ -16,6 +17,8 @@ class ProbeClient extends SpApiClient
     private const ALLOWED_POST_PATHS = [
         '/reports/2021-06-30/reports',
         '/dataKiosk/2023-11-15/queries',
+        // listOfferMetrics is a search: it reads Subscribe & Save metrics (Phase 1, weekly-subscriptions).
+        '/replenishment/2022-11-07/offers/metrics/search',
     ];
 
     /**

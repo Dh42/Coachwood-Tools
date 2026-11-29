@@ -1598,6 +1598,41 @@
         white-space: normal;
     }
 
+    /* Catalog Reconciliation: the gap badges wrap instead of widening the table. */
+    td.cr-gaps {
+        min-width: 12rem;
+        max-width: 18rem;
+        white-space: normal;
+    }
+
+    td.cr-seen {
+        min-width: 9rem;
+        max-width: 14rem;
+        white-space: normal;
+    }
+
+    /* Data Reliability: one dot per day of the gate check. Every dot has a title and label too. */
+    .dr-gate td,
+    .dr-gate th {
+        padding-inline: var(--space-1, 0.25rem);
+    }
+
+    .dr-dot {
+        color: var(--faint);
+    }
+
+    .dr-dot.dr-pass {
+        color: var(--good);
+    }
+
+    .dr-dot.dr-fail {
+        color: var(--bad);
+    }
+
+    .dr-dot.dr-no_data {
+        color: var(--muted);
+    }
+
     .pm-table td.pm-cell {
         color: var(--tone);
         font-weight: var(--weight-semibold);

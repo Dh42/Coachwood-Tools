@@ -25,11 +25,12 @@ final class OfferCollector
 
     /**
      * @param  iterable<object{id: int, asin: string}>  $products
-     * @return array{listings: int, offers: int, failed: int}
+     * @return array{listings: int, offers: int, failed: int, failures: array<string, list<string>>}
      */
     public function collect(iterable $products): array
     {
-        $report = ['listings' => 0, 'offers' => 0, 'failed' => 0];
+        // failures: the reason (HTTP status and Amazon's error code) => the ASINs it hit
+        $report = ['listings' => 0, 'offers' => 0, 'failed' => 0, 'failures' => []];
         $first = true;
 
         foreach ($products as $product) {
@@ -41,6 +42,8 @@ final class OfferCollector
             $response = $this->fetch($product->asin);
             if ($response === null || $response['status'] !== 200) {
                 $report['failed']++;
+                $reason = $response === null ? 'no response' : 'HTTP '.$response['status'].(isset($response['body']['errors'][0]['code']) ? ' '.$response['body']['errors'][0]['code'] : '');
+                $report['failures'][$reason][] = $product->asin;
 
                 continue;
             }

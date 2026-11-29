@@ -74,6 +74,20 @@ class OffersAlertsScanTest extends TestCase
         Http::assertNotSent(fn ($request) => $request->method() !== 'GET' && ! str_contains($request->url(), 'auth/o2/token'));
     }
 
+    public function test_a_failed_listing_is_reported_with_its_reason_and_asin(): void
+    {
+        config(['services.sp_api.base_url' => 'https://sp-api.test', 'services.sp_api.seller_refresh_token' => 'made-up']);
+        Http::fake([
+            'api.amazon.com/auth/o2/token' => Http::response(['access_token' => 'fake']),
+            'sp-api.test/*' => Http::response(['errors' => [['code' => 'InvalidInput', 'message' => 'Made-up error']]], 400),
+        ]);
+
+        $this->artisan('pricing:offers-scan', ['--tier' => 'all'])
+            ->expectsOutputToContain('1 failed with HTTP 400 InvalidInput: B0MADEUP01')
+            ->assertFailed();
+        $this->assertSame(0, DB::table('offer_observations')->count());
+    }
+
     public function test_a_listing_with_no_offers_gets_one_row_saying_so(): void
     {
         config(['services.sp_api.base_url' => 'https://sp-api.test', 'services.sp_api.seller_refresh_token' => 'made-up']);

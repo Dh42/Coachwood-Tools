@@ -12,6 +12,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Support\LegacyProductGroups;
 use Tests\TestCase;
 
 /**
@@ -28,6 +29,7 @@ class ImportListingsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        LegacyProductGroups::create();
 
         $schema = Schema::connection('legacy');
         foreach (['', 'sc_'] as $prefix) {

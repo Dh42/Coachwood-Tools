@@ -37,6 +37,9 @@ class PricingOffersScanCommand extends Command
         $report = $collector->collect($products);
 
         $this->info(sprintf('Tier %s: %d listing(s) read, %d offer(s) stored, %d failed.', $tier, $report['listings'], $report['offers'], $report['failed']));
+        foreach ($report['failures'] as $reason => $asins) {
+            $this->warn(sprintf('  %d failed with %s: %s', count($asins), $reason, implode(', ', $asins)));
+        }
 
         return $report['failed'] > 0 && $report['listings'] === 0 ? self::FAILURE : self::SUCCESS;
     }

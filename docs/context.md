@@ -7,6 +7,79 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-29: Phase 1 (data foundation) built in one pass
+
+### What changed
+Plan and defaults: `docs/phase-1-plan.md`. Decision: "Phase 1 built in one pass". Nothing calls Amazon except through the read-only `ProbeClient`, which now also allows the Subscribe & Save metrics search.
+
+- **Ledger and pipeline** (`app/Amazon/Ingestion/`):
+  - `IngestionPipeline`, `Source` and nine sources in `Sources/`, plus `AmazonFetcher`, `FactWriter` and `Coverage`
+  - tables `amazon_report_requests`, `amazon_ingestion_coverage`, `amazon_fact_revisions`, `ingestion_params` and `amazon_reconciliation_runs`
+- **Fact tables:**
+  - `amazon_asin_daily_facts`
+  - `amazon_asin_weekly_metrics`
+  - `amazon_forecast_vintages`
+  - `amazon_po_lines`, plus the view `amazon_po_lines_latest`
+  - `amazon_sales_period_reports`
+- **Catalog:** `catalog_asins` and `product_unit_specs`. The product group tables are now copied by `legacy:import-products`.
+- **Commands:**
+  - `amazon:ingest <source>`
+  - `amazon:ingest-release`
+  - `amazon:backfill-daily`
+  - `amazon:load-history-grab`
+  - `legacy:import-amazon-data`
+  - `compare:amazon-data [--record]`
+  - `catalog:refresh`
+- **Pages:** Data Reliability and Catalog Reconciliation. Catalog Reconciliation includes unit spec editing and CSV upload.
+- **Scheduled tasks** (migration `2026_12_10_000004`, all on, from 10:00 UTC):
+  - daily: sales, inventory, POs, Amazon's forecast
+  - Mondays: the weekly sales report, costs, traffic, Subscribe & Save
+  - `catalog:refresh` at 13:30
+  - `compare:amazon-data --record` at 14:00
+- **Pricing Intelligence:** the tier A revenue ranking now reads this app's own sales: daily facts first, then Amazon's weekly report, then the old database.
+- **Found issue 39, fixed:** the old Subscribe & Save table holds the current week so far. The import now copies whole weeks only.
+
+### Test status
+1,050 tests pass on SQLite (parallel), and Pint is clean. The 50 Phase 1 and products-import tests also pass on local MariaDB 10.11 (a disposable `coachwood_tools_test`). Migrations ran on the local dev database.
+
+The gate's two test items are covered:
+- `test_a_failed_request_records_missing_and_blocks_those_periods`
+- `test_a_restated_value_is_published_with_a_revision_row`
+
+### Verified locally (restored copy, counts only)
+- **Import under 256M:** `legacy:import-amazon-data` took 25 s with a peak of 85 MB:
+  - `amazon_vendor_sales` 4,879 rows
+  - `nrp_cost_current` 8,602 rows
+  - Subscribe & Save 1,510 rows, with 99 partial-week rows skipped
+  - forecast 173,424 rows
+  - PO lines 54,796 rows
+- **Re-run:** writes nothing new and records 0 revisions.
+- **`catalog:refresh`:** 322 ASINs, 122 not in products.
+- **Catalog gaps on that data:**
+  - 20 active, not in the forecast
+  - 160 in the forecast, not active
+  - 28 selling, not in the catalog
+  - 132 with no unit spec
+  - 132 with no family
+  - 53 with no cost
+- **Pages:** both render in under 0.1 s on that data.
+
+### Assumed (not verified live)
+- Field names in the daily inventory report (`inventoryByAsin`) are taken from Amazon's schema and the probe's weekly run. The probe only ran the WEEK grain.
+- Replenishment answers each mid-week date with that Sunday-to-Saturday week, as the old app's calls did.
+- The Reports API daily sales report matches the old weekly report closely enough for the 0.5% gate. The first `compare:amazon-data` run will show this.
+
+### Open questions (defaults in use)
+1. Products: edited in the old app until Phase 3 (default), or moved here now?
+2. Unit specs: who fills them in, and does the CSV layout suit?
+3. Shopify sales history as a seasonal prior: left for Phase 3.
+
+### Next step
+1. Lesley commits and pushes. The deploy runs the migrations.
+2. Lesley runs the server list in the reply, in order, and sends the output.
+3. Then the gate runs by itself: 14 days in a row of `compare:amazon-data` passing, shown on Data Reliability.
+4. In parallel: Phase 2's shadow alerts, and the 6 offer failures from Monday's run.
+
 ## 2026-11-29: Phase 2 steps 4, 5, 7 and 8 in one pass
 
 Lesley found the step-by-step flow too slow ("the most inefficient build I have ever worked on"). Decided (`docs/decisions.md`):
@@ -60,8 +133,13 @@ Lesley found the step-by-step flow too slow ("the most inefficient build I have 
 - **Tier A ranking:** reads the old app's ordered revenue over 90 days.
 - **Digest time:** 07:30 Toronto, after the old app's 07:00 alert.
 
+### Verified live (Lesley, 2026-11-29)
+- **Scan tasks:** both `pricing:scan` tiers are off in Admin > Scheduler.
+- **`pricing:events --all`:** 135 products and 994 events (725 closed) on the server's fuller history. **Lesley reviewed the price drops: they look correct.** That's the gate's replay item.
+- **`pricing:offers-scan --tier=all`:** 126 of 132 listings read, 220 offers stored, 6 failed. The command didn't say why, so it now prints each failure's HTTP status, Amazon's error code and the ASINs (a test in `OffersAlertsScanTest`). The next scheduled run's output in the scheduler run history will show the reason.
+
 ### Next step
-The server list in the session summary, then the Phase 2 gate:
+Check the 6 offer failures in the next scheduled run's output (Monday or Thursday). Then the rest of the Phase 2 gate:
 - Lesley reviews the replayed events.
 - Two weeks of shadow alerts.
 - Tune the thresholds.

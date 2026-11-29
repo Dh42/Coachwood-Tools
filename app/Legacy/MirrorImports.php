@@ -19,6 +19,10 @@ final class MirrorImports
     public const PRODUCTS = [
         'products' => ['id', 'asin', 'sku', 'title', 'type', 'list_price', 'cost', 'cogs', 'active', 'created_at', 'updated_at'],
         'sc_products' => ['id', 'asin', 'sku', 'title', 'status', 'synced_at', 'created_at'],
+        // Product families (spec 7.3: reuse product_groups; Phase 1). Edited in the old app with the products.
+        'product_group_dimensions' => ['id', 'slug', 'name', 'sort_order', 'created_at', 'updated_at'],
+        'product_groups' => ['id', 'dimension_id', 'slug', 'name', 'sort_order', 'created_at', 'updated_at'],
+        'product_group_members' => ['id', 'group_id', 'asin', 'assigned_by', 'created_at'],
     ];
 
     /** @var array<string, list<string>> second unique keys of PRODUCTS tables that this app can also write */

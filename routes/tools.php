@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Tools\AspTrackerController;
 use App\Http\Controllers\Tools\CdqReportController;
+use App\Http\Controllers\Tools\DataFoundation\CatalogReconciliationController;
+use App\Http\Controllers\Tools\DataFoundation\DataReliabilityController;
 use App\Http\Controllers\Tools\FeedbackController;
 use App\Http\Controllers\Tools\ImageManagerController;
 use App\Http\Controllers\Tools\Listings\SellerListingController;
@@ -162,4 +164,23 @@ Route::middleware(['auth', 'permission:tool.vc-image-manager'])
         Route::post('/remove', [ImageManagerController::class, 'remove'])->name('remove');
         Route::post('/audit/run', [ImageManagerController::class, 'auditRun'])->name('audit.run');
         Route::post('/audit/batch', [ImageManagerController::class, 'auditBatch'])->name('audit.batch');
+    });
+
+// Phase 1 (docs/phase-1-plan.md): the data foundation's two pages.
+Route::middleware(['auth', 'permission:tool.data-reliability'])
+    ->prefix('tools/data-reliability')
+    ->name('tools.data-reliability.')
+    ->group(function () {
+        Route::get('/', [DataReliabilityController::class, 'index'])->name('index');
+        Route::post('/coverage/{coverage}/release', [DataReliabilityController::class, 'release'])->whereNumber('coverage')->name('release');
+    });
+
+Route::middleware(['auth', 'permission:tool.catalog-reconciliation'])
+    ->prefix('tools/catalog-reconciliation')
+    ->name('tools.catalog-reconciliation.')
+    ->group(function () {
+        Route::get('/', [CatalogReconciliationController::class, 'index'])->name('index');
+        Route::post('/unit-specs/upload', [CatalogReconciliationController::class, 'upload'])->name('unit-specs.upload');
+        Route::get('/asins/{asin}/unit-spec', [CatalogReconciliationController::class, 'edit'])->name('unit-spec.edit');
+        Route::put('/asins/{asin}/unit-spec', [CatalogReconciliationController::class, 'update'])->name('unit-spec.update');
     });

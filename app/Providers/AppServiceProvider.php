@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Amazon\Ingestion\AmazonFetcher;
+use App\Amazon\Ingestion\Fetcher;
 use App\Mail\Transport\GmailApiTransport;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
@@ -14,7 +16,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Phase 1 ingestion reaches Amazon only through the read-only fetcher; tests bind a fake.
+        $this->app->bind(Fetcher::class, AmazonFetcher::class);
     }
 
     /**

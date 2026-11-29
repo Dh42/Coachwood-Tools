@@ -2,6 +2,19 @@
 
 Each entry records a decision that replaces or adds to a default in `docs/build-spec.md`. Where this file and the spec differ, this file wins. Newest first.
 
+## 2026-11-29: Phase 1 built in one pass
+
+Lesley: "lets go ahead with finishing phase 1", while Phase 2's two weeks of shadow alerts run. Built in one pass under the 2026-11-29 way of working. The defaults are in `docs/phase-1-plan.md` section 4, and the questions are in section 6.
+
+| Topic | Decision | Replaces |
+| --- | --- | --- |
+| Every ASIN gets a row | In a new `catalog_asins` table, not in `products`. Products stay copies of the old app's, edited there until Phase 3 (default 1) | Spec 7.3: rows added to `products` |
+| Unit specs and shipping weight | In `product_unit_specs`, keyed by ASIN and versioned by date. Edited on Catalog Reconciliation or uploaded as a CSV | Spec 7.3: `ship_weight_g` on `products` |
+| Product families | The old app's product groups, copied with the products. The family is the "Product Line" dimension | |
+| Daily sales source | The Reports API daily report, the same source as the old app's weekly report. Data Kiosk daily only backfills days the report can't reach | |
+| How pulls run | Scheduled commands, not queued jobs. Run history stays in `scheduled_task_runs`, and a failed or quarantined pull emails admins through the scheduler. The `incidents` table waits for Phase 4 | Spec 6.1: "in a queued job", "raises a Data Reliability incident" |
+| Schedule | Pulls start at 10:00 UTC, after the old app's SP-API work, and run now, beside the old app's pulls | |
+
 ## 2026-11-29: Phase 2 narrowed, and a faster way of working
 
 Decided by Lesley after step 3.

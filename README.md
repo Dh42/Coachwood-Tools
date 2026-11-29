@@ -344,13 +344,63 @@ Rebuilt from the Amazon.ca Price Monitor (Phase 2, `docs/phase-2-plan.md`; decis
   - **Recipients:** both go to `PRICING_ALERTS_TO`, or to every active admin if that's empty. Each email says which scan it used and whether that scan was complete.
 - **Tiered scan, off until the move:** `pricing:scan --tier=A` scans the top 30 products by revenue, Ontario only, every 4 hours. `--tier=B` scans everything, daily.
   - **Ceiling:** the tiers share an 800-page daily ceiling.
-  - **Ranking:** revenue comes from the old app's `amazon_vendor_sales` until Phase 1.
+  - **Ranking:** ordered revenue from this app's daily sales facts, or Amazon's weekly report before there are any. It falls back to the old app's `amazon_vendor_sales` only when both are empty.
   - **Failures:** a throttled run fails, so the scheduler emails. A run with more than 30% unreadable or offerless pages is marked suspect, and admins are emailed.
 - **Settings:** `config/price_monitor.php` (the scanner's, unchanged) and `config/pricing.php` (retention, tiers, ceiling, offers, alerts, the old products page).
 
+### Amazon data foundation (Phase 1, `docs/phase-1-plan.md`)
+
+Every Amazon pull for later tools goes through one pipeline (`App\Amazon\Ingestion\IngestionPipeline`, spec 6.1). It only reads: requests go through `AmazonFetcher` and the read-only `ProbeClient`.
+
+- **Ledger:** each pull is an `amazon_report_requests` row. Its raw document is kept gzipped in `storage/app/private/amazon/raw/` with its SHA-256.
+- **Coverage:** each period gets an `amazon_ingestion_coverage` row: `complete`, `provisional` (the last 7 days), `partial`, `missing` or `quarantined`. A failed request is `missing`, never zero. A period whose unit total moves more than 20% from the last published pull is quarantined until someone publishes it.
+- **Facts:**
+  - `amazon_asin_daily_facts`: sales and inventory per ASIN and day
+  - `amazon_asin_weekly_metrics`: costs, traffic and Subscribe & Save
+  - `amazon_forecast_vintages`: Amazon's forecast, with revision numbers
+  - `amazon_po_lines`, plus the view `amazon_po_lines_latest`
+  - `amazon_sales_period_reports`: Amazon's own weekly and monthly report
+- **Restatements:** every changed value appends to `amazon_fact_revisions`.
+- **The gate check for later tools:** `Coverage::blocking($family, 'DAY'|'WEEK', $from, $to)` lists the periods a forecast must not use.
+- **Thresholds:** in `ingestion_params`, versioned.
+- **Scheduled pulls** are on and start at 10:00 UTC, after the old app's. One `amazon:ingest <source>` task per source:
+  - daily: `vendor-sales-daily`, `vendor-inventory-daily`, `purchase-orders`, `amazon-forecast`
+  - Mondays: `vendor-sales-weekly`, `weekly-costs`, `weekly-traffic`, `weekly-subscriptions`
+  - then `catalog:refresh` at 13:30 and `compare:amazon-data --record` at 14:00
+
+  A failed or quarantined pull fails the task, so the scheduler emails admins.
+
+```bash
+$PHP amazon:ingest vendor-sales-daily                      # the usual window
+$PHP amazon:ingest vendor-sales-daily --from=2026-10-01 --to=2026-10-31
+$PHP amazon:ingest-release 123                             # publish quarantined coverage #123
+```
+
+### Data Reliability (`/tools/data-reliability`, `tool.data-reliability`)
+
+A view over the ledger (spec 12.4). It shows:
+- each feed's last period, freshness, missing and quarantined counts
+- quarantined periods, which an admin can publish
+- failed requests and restated values
+- the daily match with the old app: the Phase 1 gate, 14 green days in a row
+- the latest scan runs
+- the probe's capability registry
+
+### Catalog Reconciliation (`/tools/catalog-reconciliation`, `tool.catalog-reconciliation`)
+
+Every ASIN from every source, and what each is missing (spec 12.3). The gaps it flags:
+- active, but not in Amazon's latest forecast
+- in the forecast, but not an active product
+- selling, but with no product or vendor SKU
+- no unit spec
+- no family (the old app's "Product Line" group, `CATALOG_FAMILY_DIMENSION`)
+- no cost or COGS
+
+`catalog:refresh` fills `catalog_asins` with every ASIN any source returned. Unit specs (`product_unit_specs`, by ASIN, versioned by date) are edited per ASIN or uploaded as a CSV with an `asin` column. Products themselves are still edited in the old app.
+
 ### Shared product lists
 
-`products` (Vendor Central, .ca) and `sc_products` (Seller Central, US) are copies of the old app's tables until Phase 1 rebuilds the catalog (plan section 5, "Shared tables"). `legacy:import-products` mirrors them, IDs included, and runs daily at 00:30 UTC as the "Products Sync From Old App" task. The SC Listings Editor's Sync Products also writes `sc_products`; a SKU it added that the old app has under another ID is removed before the mirror, which then brings the old app's row in.
+`products` (Vendor Central, .ca), `sc_products` (Seller Central, US) and the product groups (`product_group_dimensions`, `product_groups`, `product_group_members`) are copies of the old app's tables. They stay copies until Phase 3: Phase 1 plan, default 1. `legacy:import-products` mirrors them, IDs included, and runs daily at 00:30 UTC as the "Products Sync From Old App" task. The SC Listings Editor's Sync Products also writes `sc_products`; a SKU it added that the old app has under another ID is removed before the mirror, which then brings the old app's row in.
 
 ## Imports from the old app
 
@@ -529,6 +579,23 @@ $PHP legacy:import-price-monitor --full
 $PHP compare:price-monitor
 ```
 
+### `legacy:import-amazon-data` and `compare:amazon-data` (Phase 1)
+
+- **Import (run once, safe to re-run):** copies the old app's Amazon data into the Phase 1 fact tables:
+  - weekly and monthly sales reports
+  - weekly costs, traffic and Subscribe & Save. Whole weeks only (found issue 39)
+  - forecast snapshots, as revision 1
+  - PO lines. An API row's unknown quantities become null (B.2)
+
+  Each table is one ledger request, with coverage for its periods. A week this app has pulled itself is never overwritten. An old value that changes later is a revision. `--dry-run` rolls back.
+- **Compare (the Phase 1 gate):** checks the rows this app pulled itself against the old app's, within 0.5%, for settled periods. These are daily sales summed to weeks, weekly costs, traffic, Subscribe & Save, forecasts and PO lines. It prints counts and percentages only. `--record` stores the day's result (scheduled at 14:00).
+- **Local check:** the full import of the restored copy took 25 s and 85 MB under 256M (182,000 forecast rows, 55,000 PO lines). A re-run changes nothing.
+
+```bash
+$PHP legacy:import-amazon-data
+$PHP compare:amazon-data            # --weeks=8 by default
+```
+
 ## Moving tools from the old app
 
 Tools move one group at a time (plan section 6, decision 2026-12-07). The old app stays live at `tools.biosteel.com` for everything not rebuilt yet. Groups are defined in `config/cutover.php`.
@@ -644,6 +711,17 @@ $PHP pricing:capture-fixtures --offers-only             # only the SP-API offers
   - `clean/` holds each page with its scripts, styles and session values removed, plus the offers JSON.
   - `manifest.json` lists what each page turned out to be. Prices and seller names are left out.
 - **Sending:** `tar -czf ~/pricing-fixtures.tar.gz -C storage/app/private/pricing/fixtures clean manifest.json`, then send the archive. The cleaned pages are read before any is committed.
+
+### `amazon:load-history-grab` and `amazon:backfill-daily` (Phase 1)
+
+- **`amazon:load-history-grab`** loads the saved December 2024 files (`amazon:history-grab`) through the ledger: daily sales, weekly costs and weekly traffic. The other six files have no Phase 1 table yet. A file already loaded is skipped.
+- **`amazon:backfill-daily`** fetches daily sales from Data Kiosk for every day with no usable coverage, back to Amazon's two-year limit, 31 days per query. It reads only. `--dry-run` lists the windows. Run it after the history grab is loaded and the first `vendor-sales-daily` pull has run, so neither is fetched twice.
+
+```bash
+$PHP amazon:load-history-grab
+$PHP amazon:backfill-daily --dry-run
+$PHP amazon:backfill-daily
+```
 
 ## Documents
 
