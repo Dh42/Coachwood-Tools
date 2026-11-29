@@ -1,0 +1,116 @@
+{
+    "status": 200,
+    "body": {
+        "payload": {
+            "ASIN": "B08HZD587D",
+            "status": "Success",
+            "ItemCondition": "New",
+            "Identifier": {
+                "MarketplaceId": "A2EUQ1WTGCTBG2",
+                "ItemCondition": "New",
+                "ASIN": "B08HZD587D"
+            },
+            "Summary": {
+                "LowestPrices": [
+                    {
+                        "condition": "new",
+                        "fulfillmentChannel": "Amazon",
+                        "LandedPrice": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 9.99
+                        },
+                        "ListingPrice": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 9.99
+                        },
+                        "Shipping": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 0
+                        }
+                    }
+                ],
+                "BuyBoxPrices": [
+                    {
+                        "condition": "New",
+                        "LandedPrice": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 9.99
+                        },
+                        "ListingPrice": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 9.99
+                        },
+                        "Shipping": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 0
+                        }
+                    }
+                ],
+                "NumberOfOffers": [
+                    {
+                        "condition": "new",
+                        "fulfillmentChannel": "Amazon",
+                        "OfferCount": 1
+                    }
+                ],
+                "BuyBoxEligibleOffers": [
+                    {
+                        "condition": "new",
+                        "fulfillmentChannel": "Amazon",
+                        "OfferCount": 1
+                    }
+                ],
+                "SalesRankings": [
+                    {
+                        "ProductCategoryId": "grocery_display_on_website",
+                        "Rank": 624
+                    },
+                    {
+                        "ProductCategoryId": "14255183011",
+                        "Rank": 8
+                    }
+                ],
+                "ListPrice": {
+                    "CurrencyCode": "CAD",
+                    "Amount": 19.99
+                },
+                "CompetitivePriceThreshold": {
+                    "CurrencyCode": "CAD",
+                    "Amount": 25.65
+                },
+                "TotalOfferCount": 1
+            },
+            "Offers": [
+                {
+                    "Shipping": {
+                        "CurrencyCode": "CAD",
+                        "Amount": 0
+                    },
+                    "ListingPrice": {
+                        "CurrencyCode": "CAD",
+                        "Amount": 9.99
+                    },
+                    "ShippingTime": {
+                        "maximumHours": 0,
+                        "minimumHours": 0,
+                        "availabilityType": "NOW"
+                    },
+                    "SellerFeedbackRating": {
+                        "FeedbackCount": 214,
+                        "SellerPositiveFeedbackRating": 64
+                    },
+                    "PrimeInformation": {
+                        "IsPrime": true,
+                        "IsNationalPrime": true
+                    },
+                    "SubCondition": "new",
+                    "SellerId": "A2VS1HKXEV95CB",
+                    "IsFeaturedMerchant": true,
+                    "IsBuyBoxWinner": true,
+                    "IsFulfilledByAmazon": true
+                }
+            ],
+            "marketplaceId": "A2EUQ1WTGCTBG2"
+        }
+    }
+}

@@ -1,0 +1,116 @@
+{
+    "status": 200,
+    "body": {
+        "payload": {
+            "ASIN": "B07FFFDQ3C",
+            "status": "Success",
+            "ItemCondition": "New",
+            "Identifier": {
+                "MarketplaceId": "A2EUQ1WTGCTBG2",
+                "ItemCondition": "New",
+                "ASIN": "B07FFFDQ3C"
+            },
+            "Summary": {
+                "LowestPrices": [
+                    {
+                        "condition": "new",
+                        "fulfillmentChannel": "Amazon",
+                        "LandedPrice": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 23.71
+                        },
+                        "ListingPrice": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 23.71
+                        },
+                        "Shipping": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 0
+                        }
+                    }
+                ],
+                "BuyBoxPrices": [
+                    {
+                        "condition": "New",
+                        "LandedPrice": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 23.71
+                        },
+                        "ListingPrice": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 23.71
+                        },
+                        "Shipping": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 0
+                        }
+                    }
+                ],
+                "NumberOfOffers": [
+                    {
+                        "condition": "new",
+                        "fulfillmentChannel": "Amazon",
+                        "OfferCount": 1
+                    }
+                ],
+                "BuyBoxEligibleOffers": [
+                    {
+                        "condition": "new",
+                        "fulfillmentChannel": "Amazon",
+                        "OfferCount": 1
+                    }
+                ],
+                "SalesRankings": [
+                    {
+                        "ProductCategoryId": "health_and_beauty_display_on_website",
+                        "Rank": 14511
+                    },
+                    {
+                        "ProductCategoryId": "6371542011",
+                        "Rank": 100
+                    },
+                    {
+                        "ProductCategoryId": "6369741011",
+                        "Rank": 189
+                    }
+                ],
+                "ListPrice": {
+                    "CurrencyCode": "CAD",
+                    "Amount": 24.99
+                },
+                "TotalOfferCount": 1
+            },
+            "Offers": [
+                {
+                    "Shipping": {
+                        "CurrencyCode": "CAD",
+                        "Amount": 0
+                    },
+                    "ListingPrice": {
+                        "CurrencyCode": "CAD",
+                        "Amount": 23.71
+                    },
+                    "ShippingTime": {
+                        "maximumHours": 0,
+                        "minimumHours": 0,
+                        "availabilityType": "NOW"
+                    },
+                    "SellerFeedbackRating": {
+                        "FeedbackCount": 0,
+                        "SellerPositiveFeedbackRating": 0
+                    },
+                    "PrimeInformation": {
+                        "IsPrime": true,
+                        "IsNationalPrime": true
+                    },
+                    "SubCondition": "new",
+                    "SellerId": "A3DWYIK6Y9EEQB",
+                    "IsFeaturedMerchant": true,
+                    "IsBuyBoxWinner": true,
+                    "IsFulfilledByAmazon": true
+                }
+            ],
+            "marketplaceId": "A2EUQ1WTGCTBG2"
+        }
+    }
+}

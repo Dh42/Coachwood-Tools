@@ -1,0 +1,20 @@
+{
+    "status": 200,
+    "body": {
+        "payload": {
+            "ASIN": "B00AVPI1NW",
+            "status": "NoBuyableOffers",
+            "ItemCondition": "New",
+            "Identifier": {
+                "MarketplaceId": "A2EUQ1WTGCTBG2",
+                "ItemCondition": "New",
+                "ASIN": "B00AVPI1NW"
+            },
+            "Summary": {
+                "TotalOfferCount": 0
+            },
+            "Offers": [],
+            "marketplaceId": "A2EUQ1WTGCTBG2"
+        }
+    }
+}

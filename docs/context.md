@@ -56,9 +56,36 @@ Labels follow the old practice:
 - **Still to check:** the old app's own vendor token. It wasn't changed. Its SP-API tasks run 03:00–08:00 UTC; if they fail, it needs the new vendor token too (assumed that earlier tokens stay valid).
 - **New `--offers-only` option:** it fetches only the offers again, for the pages already saved, with no Amazon.ca page requests. Test in `CaptureFixturesTest`. 893 pass, and Pint is clean.
 
+### Saved pages (verified on the real pages)
+- **The run:** `--offers-only` returned offers for all 12. The archive was copied down, and the pages and offers are now fixtures in `tests/Fixtures/pricing/amazon-ca/`, gzipped (1.7 MB). The folder's README lists them by kind.
+- **Cleaning, second pass:** reading the cleaned pages showed what `FixtureCleaner` still let through:
+  - a session ID in `data-sid` and in link paths
+  - CSRF tokens in JSON attributes and in meta tags
+  - `clientId` values
+  - the server's IP address, in an `ipAddress` key
+
+  All of these are removed now, each with a case in `CaptureFixturesTest`. A rescan of the 12 pages found none left. Each page parses the same before and after cleaning.
+- **Prices verified:** on all 9 pages with a buy box, the parsed price equals the offers API's buy-box price.
+- **Offers API, verified on 12 ASINs:**
+  - Amazon's own offer is in the list. The buy-box winner and Amazon's offer agree with the page's seller every time.
+  - Unavailable listings return status `NoBuyableOffers` with no offers.
+  - A no-buy-box listing can still have offers (3 on one page).
+  - Each offer has seller ID, listing price, shipping, FBA, buy-box winner, featured merchant, Prime, feedback and shipping time. The summary adds the list price, lowest prices and buy-box prices.
+- **Found issue 38, fixed:** on a page with no list price, the old parser read the per-kilogram price as the list price. The old app's `page_list_price` history has the same fault. Per-unit prices are now skipped. `AmazonPageParserTest` covers all 12 pages, and the fix's case failed first.
+- **The page's "list price" isn't Amazon's list price.** On pages sold by Amazon, the page's "List Price" shows the current one-time price. The offers API's list price is different, and higher. So step 1's discount measures should use the API's list price or the product's own, not the page's.
+- **For the new fields:**
+  - Subscribe & Save tiers are on the pages (for example "-10% $16.22").
+  - No "Limited time deal" text and no coupon block appeared on these 12 pages.
+  - The capture command's deal/coupon/S&S hint matched words in Amazon's page template, so it was wrong.
+
+### Test status
+918 pass (parallel), and Pint is clean.
+
 ### Next step
-- **On the server:** Lesley runs `pricing:capture-fixtures --offers-only`, then makes the archive again and sends it.
-- **Then:** I read the cleaned pages and offers, commit the good ones as fixtures, and write the parser tests. After that come the split statuses and the new fields (rest of step 1).
+The rest of step 1:
+- the split statuses
+- the new fields: Subscribe & Save price, availability text, coupon, deal badge
+- if possible, a capture of a page with a deal or coupon. Cyber Monday is 2026-11-30, a good day to find one. It would be one `--asin` run.
 
 ## 2026-11-28: `legacy:sync` rehearsed on the server, Phase 0 signed off, every group moved
 

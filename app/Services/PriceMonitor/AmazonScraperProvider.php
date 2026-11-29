@@ -43,10 +43,15 @@ class AmazonScraperProvider implements PriceProvider
     ];
 
     /** Strikethrough "was" price — Amazon's own idea of your list price. */
+    /**
+     * Found issue 38: the per-unit price ("$134.68 / kg") is also an
+     * a-text-price, inside a pricePerUnit span. On a page with no list price
+     * it was read as the list price; it's skipped now.
+     */
     private const LIST_PATHS = [
         '//span[contains(@class,"basisPrice")]//span[@class="a-offscreen"]',
-        '//div[@id="corePriceDisplay_desktop_feature_div"]//span[contains(@class,"a-text-price")]/span[@class="a-offscreen"]',
-        '//div[@id="corePrice_feature_div"]//span[contains(@class,"a-text-price")]/span[@class="a-offscreen"]',
+        '//div[@id="corePriceDisplay_desktop_feature_div"]//span[contains(@class,"a-text-price") and not(ancestor-or-self::*[contains(@class,"pricePerUnit") or contains(@class,"priceperunit")])]/span[@class="a-offscreen"]',
+        '//div[@id="corePrice_feature_div"]//span[contains(@class,"a-text-price") and not(ancestor-or-self::*[contains(@class,"pricePerUnit") or contains(@class,"priceperunit")])]/span[@class="a-offscreen"]',
         '//span[@id="listPrice"]',
         '//span[@id="priceblock_listprice"]',
     ];

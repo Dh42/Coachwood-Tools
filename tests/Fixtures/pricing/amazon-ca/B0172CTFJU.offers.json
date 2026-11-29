@@ -1,0 +1,210 @@
+{
+    "status": 200,
+    "body": {
+        "payload": {
+            "ASIN": "B0172CTFJU",
+            "status": "Success",
+            "ItemCondition": "New",
+            "Identifier": {
+                "MarketplaceId": "A2EUQ1WTGCTBG2",
+                "ItemCondition": "New",
+                "ASIN": "B0172CTFJU"
+            },
+            "Summary": {
+                "LowestPrices": [
+                    {
+                        "condition": "new",
+                        "fulfillmentChannel": "Amazon",
+                        "LandedPrice": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 63.94
+                        },
+                        "ListingPrice": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 63.94
+                        },
+                        "Shipping": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 0
+                        }
+                    },
+                    {
+                        "condition": "new",
+                        "fulfillmentChannel": "Merchant",
+                        "LandedPrice": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 108.99
+                        },
+                        "ListingPrice": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 108.99
+                        },
+                        "Shipping": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 0
+                        }
+                    }
+                ],
+                "BuyBoxPrices": [
+                    {
+                        "condition": "New",
+                        "LandedPrice": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 63.94
+                        },
+                        "ListingPrice": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 63.94
+                        },
+                        "Shipping": {
+                            "CurrencyCode": "CAD",
+                            "Amount": 0
+                        }
+                    }
+                ],
+                "NumberOfOffers": [
+                    {
+                        "condition": "new",
+                        "fulfillmentChannel": "Amazon",
+                        "OfferCount": 1
+                    },
+                    {
+                        "condition": "new",
+                        "fulfillmentChannel": "Merchant",
+                        "OfferCount": 2
+                    }
+                ],
+                "BuyBoxEligibleOffers": [
+                    {
+                        "condition": "new",
+                        "fulfillmentChannel": "Amazon",
+                        "OfferCount": 1
+                    },
+                    {
+                        "condition": "new",
+                        "fulfillmentChannel": "Merchant",
+                        "OfferCount": 2
+                    }
+                ],
+                "SalesRankings": [
+                    {
+                        "ProductCategoryId": "grocery_display_on_website",
+                        "Rank": 3795
+                    },
+                    {
+                        "ProductCategoryId": "7351130011",
+                        "Rank": 94
+                    },
+                    {
+                        "ProductCategoryId": "6369747011",
+                        "Rank": 644
+                    }
+                ],
+                "ListPrice": {
+                    "CurrencyCode": "CAD",
+                    "Amount": 89.99
+                },
+                "CompetitivePriceThreshold": {
+                    "CurrencyCode": "CAD",
+                    "Amount": 89.24
+                },
+                "TotalOfferCount": 3
+            },
+            "Offers": [
+                {
+                    "Shipping": {
+                        "CurrencyCode": "CAD",
+                        "Amount": 0
+                    },
+                    "ListingPrice": {
+                        "CurrencyCode": "CAD",
+                        "Amount": 63.94
+                    },
+                    "ShippingTime": {
+                        "maximumHours": 0,
+                        "minimumHours": 0,
+                        "availabilityType": "NOW"
+                    },
+                    "SellerFeedbackRating": {
+                        "FeedbackCount": 0,
+                        "SellerPositiveFeedbackRating": 0
+                    },
+                    "PrimeInformation": {
+                        "IsPrime": true,
+                        "IsNationalPrime": true
+                    },
+                    "SubCondition": "new",
+                    "SellerId": "A3DWYIK6Y9EEQB",
+                    "IsFeaturedMerchant": true,
+                    "IsBuyBoxWinner": true,
+                    "IsFulfilledByAmazon": true
+                },
+                {
+                    "Shipping": {
+                        "CurrencyCode": "CAD",
+                        "Amount": 0
+                    },
+                    "ListingPrice": {
+                        "CurrencyCode": "CAD",
+                        "Amount": 108.99
+                    },
+                    "ShippingTime": {
+                        "maximumHours": 0,
+                        "minimumHours": 0,
+                        "availabilityType": "NOW"
+                    },
+                    "SellerFeedbackRating": {
+                        "FeedbackCount": 1422,
+                        "SellerPositiveFeedbackRating": 40
+                    },
+                    "ShipsFrom": {
+                        "State": "ON",
+                        "Country": "CA"
+                    },
+                    "PrimeInformation": {
+                        "IsPrime": false,
+                        "IsNationalPrime": false
+                    },
+                    "SubCondition": "new",
+                    "SellerId": "A2FXJRGJ0VXELY",
+                    "IsFeaturedMerchant": true,
+                    "IsBuyBoxWinner": false,
+                    "IsFulfilledByAmazon": false
+                },
+                {
+                    "Shipping": {
+                        "CurrencyCode": "CAD",
+                        "Amount": 0
+                    },
+                    "ListingPrice": {
+                        "CurrencyCode": "CAD",
+                        "Amount": 149.99
+                    },
+                    "ShippingTime": {
+                        "maximumHours": 120,
+                        "minimumHours": 96,
+                        "availabilityType": "NOW"
+                    },
+                    "SellerFeedbackRating": {
+                        "FeedbackCount": 178,
+                        "SellerPositiveFeedbackRating": 51
+                    },
+                    "ShipsFrom": {
+                        "State": "ON",
+                        "Country": "CA"
+                    },
+                    "PrimeInformation": {
+                        "IsPrime": false,
+                        "IsNationalPrime": false
+                    },
+                    "SubCondition": "new",
+                    "SellerId": "A3KIY9ANYDB95B",
+                    "IsFeaturedMerchant": true,
+                    "IsBuyBoxWinner": false,
+                    "IsFulfilledByAmazon": false
+                }
+            ],
+            "marketplaceId": "A2EUQ1WTGCTBG2"
+        }
+    }
+}

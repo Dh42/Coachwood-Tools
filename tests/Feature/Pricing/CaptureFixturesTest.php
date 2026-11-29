@@ -75,6 +75,35 @@ class CaptureFixturesTest extends TestCase
         $this->assertSame('Amazon.ca', $parsed['source']);
     }
 
+    /** Where the first real pages (2026-11-29) still carried session values after cleaning. */
+    public function test_cleaning_also_empties_sid_attributes_json_keys_and_query_parameters(): void
+    {
+        $page = '<div data-sid="111-made-up-sid" data-side="left" inside="kept"></div>'
+            .'<div data-a-state="{&quot;lazyWidgetCsrfToken&quot;:&quot;made-up/csrf+1=&quot;,&quot;refId&quot;:&quot;dp&quot;,&quot;clientId&quot;:&quot;1370137-1234567-7654321&quot;}"></div>'
+            .'<div data-json=\'{"shareAapiCsrfToken":"made-up-csrf-2","asin":"B0MADEUP01"}\'></div>'
+            .'<a href="/gp/x?session-id=111-made-up-sid&amp;sid=222-made-up-sid&amp;zipcode=">x</a>'
+            .'<a href="/dp/B0MADEUP02/ref=pd_sbs_d_1/137-1234567-7654321?pd_rd_w=x">y</a>'
+            .'<div data-x="{&quot;ipAddress&quot;:&quot;203.0.113.77&quot;}" data-ua="Chrome/124.0.0.0"></div>'
+            ."<meta name='amz-aapi-bsx-csrf-token' content='2@made-up-meta'><meta name='encrypted-slate-token' content='made-up-slate'><meta name='flow-closure-id' content='42'>";
+
+        $clean = FixtureCleaner::clean($page);
+
+        $this->assertStringNotContainsString('made-up-sid', $clean);
+        $this->assertStringNotContainsString('made-up/csrf', $clean);
+        $this->assertStringNotContainsString('made-up-csrf-2', $clean);
+        $this->assertStringContainsString('&quot;clientId&quot;:&quot;&quot;', $clean);
+        $this->assertStringContainsString('data-side="left" inside="kept"', $clean);
+        $this->assertStringContainsString('&quot;refId&quot;:&quot;dp&quot;', $clean);
+        $this->assertStringContainsString('"asin":"B0MADEUP01"', $clean);
+        $this->assertStringContainsString('?session-id=&amp;sid=&amp;zipcode=', $clean);
+        $this->assertStringNotContainsString('made-up-meta', $clean);
+        $this->assertStringNotContainsString('made-up-slate', $clean);
+        $this->assertStringContainsString("content='42'", $clean);
+        $this->assertStringContainsString('/ref=pd_sbs_d_1/000-0000000-0000000?', $clean);
+        $this->assertStringNotContainsString('203.0.113.77', $clean);
+        $this->assertStringContainsString('Chrome/124.0.0.0', $clean);
+    }
+
     public function test_it_saves_each_page_raw_and_clean_with_its_offers_and_prints_no_prices(): void
     {
         $this->fakeScraper();
