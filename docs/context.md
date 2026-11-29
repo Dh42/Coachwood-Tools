@@ -78,14 +78,34 @@ Labels follow the old practice:
   - No "Limited time deal" text and no coupon block appeared on these 12 pages.
   - The capture command's deal/coupon/S&S hint matched words in Amazon's page template, so it was wrong.
 
+### The deal page, and the rest of step 1's parser work
+- **The deal page:** Lesley saved B0853D59CM, a page with a Cyber Monday deal, with `--asin`. It was cleaned, rescanned (nothing left) and added to the fixtures, which are now 13 pages.
+  - **Badge:** the deal badge reads "Cyber Monday Deal". The "Ends tomorrow" countdown is drawn by a script, so it isn't in the page.
+  - **Was price:** $71.99, against the offers API's list price of $94.99. So the page's and the API's list prices differ even when the page shows a "Was".
+- **Found issue 38, wider than first seen:** the page has a one-time purchase row and a Subscribe & Save row. When the one-time row had no "Was" or "List Price", the old parser took the S&S row's "One-Time Price" (the price itself) as the list price on 4 of the 13 pages, and the per-unit price on 1. The list price is now read from the one-time row only.
+- **`parse()` adds `status`** (spec 10.1). The old keys are unchanged, so `CheckEvaluator` and the old statuses work as before.
+  - `ok`
+  - `no_offer`: a product page, no featured offer
+  - `unavailable`: "currently unavailable" or "out of stock"
+  - `parse_failed`: no price and no product title
+  - `blocked`
+  - `fetch_failed`, set by `fetch()`
+  - **One change in meaning:** "temporarily out of stock" was "No buy box" in the old `source`, and is `unavailable` in `status`. The offers API agrees: it has no buyable offer for that page.
+- **New fields,** all nullable: `snsPrice`, `availabilityText`, `dealBadge`, `promoText` and `couponText`. `promoText` is a promotion line such as "Save 5% on any 5 qualifying items", seen on one page.
+  - **Coupon:** no saved page had a coupon, so `couponText` reads the coupon containers, which were present and empty. Unverified `[A]`.
+- **Capture command:** its hint column now uses these parser fields.
+- **A mishap, with no harm done:** a scripted edit of `AmazonScraperProvider.php` went wrong (an empty search string inserted text everywhere). It was restored from the last commit, and the edit was re-done with checks.
+
 ### Test status
-918 pass (parallel), and Pint is clean.
+922 pass (parallel), and Pint is clean. Every page case in `AmazonPageParserTest` failed on the committed parser first.
 
 ### Next step
-The rest of step 1:
-- the split statuses
-- the new fields: Subscribe & Save price, availability text, coupon, deal badge
-- if possible, a capture of a page with a deal or coupon. Cyber Monday is 2026-11-30, a good day to find one. It would be one `--asin` run.
+Step 1 is done apart from `fetch_failed`, which isn't tested because `fetch()` makes real requests.
+
+Step 2:
+- **Tables:** `price_observations`, plus the scan tables.
+- **`legacy:import-price-monitor`:** it maps the old rows to the new statuses through their seller column. `page_list_price` is copied but flagged as unreliable (found issue 38).
+- **`compare:price-monitor`.**
 
 ## 2026-11-28: `legacy:sync` rehearsed on the server, Phase 0 signed off, every group moved
 

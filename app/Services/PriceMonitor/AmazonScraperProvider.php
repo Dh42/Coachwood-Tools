@@ -42,19 +42,39 @@ class AmazonScraperProvider implements PriceProvider
         '//div[@id="buybox"]//span[contains(@class,"a-price") and not(contains(@class,"a-text-price"))]/span[@class="a-offscreen"]',
     ];
 
-    /** Strikethrough "was" price — Amazon's own idea of your list price. */
     /**
-     * Found issue 38: the per-unit price ("$134.68 / kg") is also an
-     * a-text-price, inside a pricePerUnit span. On a page with no list price
-     * it was read as the list price; it's skipped now.
+     * The page's strikethrough "Was:" or "List Price:" in the one-time
+     * purchase row. Found issue 38 (pages saved 2026-11-29): two other
+     * prices were read as the list price when that row had none. The
+     * per-unit price ("$134.68 / kg") is an a-text-price too, inside a
+     * pricePerUnit span. And the Subscribe & Save row has its own basisPrice,
+     * labelled "One-Time Price", which is just the one-time price. Both are
+     * skipped.
      */
+    private const NOT_PER_UNIT_OR_SNS = 'not(ancestor-or-self::*[contains(@class,"pricePerUnit") or contains(@class,"priceperunit")]) and not(ancestor::*[@id="apex_desktop_snsAccordionRowMiddle"])';
+
     private const LIST_PATHS = [
-        '//span[contains(@class,"basisPrice")]//span[@class="a-offscreen"]',
-        '//div[@id="corePriceDisplay_desktop_feature_div"]//span[contains(@class,"a-text-price") and not(ancestor-or-self::*[contains(@class,"pricePerUnit") or contains(@class,"priceperunit")])]/span[@class="a-offscreen"]',
-        '//div[@id="corePrice_feature_div"]//span[contains(@class,"a-text-price") and not(ancestor-or-self::*[contains(@class,"pricePerUnit") or contains(@class,"priceperunit")])]/span[@class="a-offscreen"]',
+        '//span[contains(@class,"basisPrice") and '.self::NOT_PER_UNIT_OR_SNS.']//span[@class="a-offscreen"]',
+        '//div[@id="corePriceDisplay_desktop_feature_div"]//span[contains(@class,"a-text-price") and '.self::NOT_PER_UNIT_OR_SNS.']/span[@class="a-offscreen"]',
+        '//div[@id="corePrice_feature_div"]//span[contains(@class,"a-text-price") and '.self::NOT_PER_UNIT_OR_SNS.']/span[@class="a-offscreen"]',
         '//span[@id="listPrice"]',
         '//span[@id="priceblock_listprice"]',
     ];
+
+    /**
+     * Phase 2 fields (spec 10.1), best effort and nullable. The paths come
+     * from the pages saved 2026-11-29 (tests/Fixtures/pricing/amazon-ca).
+     */
+    private const SNS_PRICE_PATH = '//div[@id="snsAccordionRowMiddle"]//span[contains(@class,"priceToPay") or contains(@class,"apex-pricetopay-value")]//span[@class="a-offscreen"]';
+
+    /** "Cyber Monday Deal" on a real page; its countdown ("Ends tomorrow") is drawn by a script. */
+    private const DEAL_BADGE_PATH = '//span[@id="dealBadgeSupportingText"]';
+
+    /** Seen on a real page: "Save 5% on any 5 qualifying items | Terms". */
+    private const PROMO_PATH = '//div[@id="promoPriceBlockMessage_feature_div"]';
+
+    /** No saved page had a coupon: these containers were present and empty. Unverified [A]. */
+    private const COUPON_PATHS = ['//div[@id="couponsInBuybox_feature_div"]', '//div[@id="coupons_feature_div"]'];
 
     private const SELLER_PATHS = [
         '//div[@id="merchantInfoFeature_feature_div"]//span[contains(@class,"offer-display-feature-text-message")]',
@@ -82,7 +102,7 @@ class AmazonScraperProvider implements PriceProvider
             }
             foreach ($this->getWave($wave, $cookie) as $asin => $html) {
                 $out[$asin] = $html === null
-                    ? ['price' => null, 'pageList' => null, 'source' => 'Fetch failed', 'blocked' => false, 'deliveryText' => null]
+                    ? ['price' => null, 'pageList' => null, 'source' => 'Fetch failed', 'blocked' => false, 'deliveryText' => null] + self::noExtras('fetch_failed')
                     : $this->parse($html);
             }
         }
@@ -288,11 +308,27 @@ class AmazonScraperProvider implements PriceProvider
         return $out;
     }
 
-    /** @return array{price: ?float, pageList: ?float, source: string, blocked: bool, deliveryText: ?string} */
+    /**
+     * The old keys are unchanged, apart from found issue 38's list price.
+     * Phase 2 adds `status`, which separates what the old `source` lumped
+     * together (spec 10.1), and the best-effort fields.
+     *  - ok: a buy-box price was read
+     *  - unavailable: no price, and the availability text says unavailable or
+     *    out of stock (the offers API gives NoBuyableOffers for both). The old
+     *    `source` says "No buy box" for out of stock; it's kept as it was.
+     *  - no_offer: no price on a product page that isn't unavailable. Other
+     *    sellers may be listed, but none is featured
+     *  - parse_failed: no price and no product title, so not a page we know
+     *  - blocked: a bot check
+     *  - fetch_failed: set by fetch(), when no page came back
+     *
+     * @return array{price: ?float, pageList: ?float, source: string, blocked: bool, deliveryText: ?string,
+     *     status: string, snsPrice: ?float, availabilityText: ?string, dealBadge: ?string, promoText: ?string, couponText: ?string}
+     */
     public function parse(string $html): array
     {
         if ($this->isBotCheck($html)) {
-            return ['price' => null, 'pageList' => null, 'source' => 'Bot check', 'blocked' => true, 'deliveryText' => null];
+            return ['price' => null, 'pageList' => null, 'source' => 'Bot check', 'blocked' => true, 'deliveryText' => null] + self::noExtras('blocked');
         }
 
         $prev = libxml_use_internal_errors(true);
@@ -305,14 +341,26 @@ class AmazonScraperProvider implements PriceProvider
         $price = $this->firstMoney($xp, self::PRICE_PATHS);
         $list = $this->firstMoney($xp, self::LIST_PATHS);
         $delivery = $this->deliveryText($xp);
+        $availability = $this->firstText($xp, ['//div[@id="availability"]']);
+        $extras = [
+            'snsPrice' => $this->firstMoney($xp, [self::SNS_PRICE_PATH]),
+            'availabilityText' => self::short($availability),
+            'dealBadge' => self::short($this->firstText($xp, [self::DEAL_BADGE_PATH])),
+            'promoText' => self::short($this->firstText($xp, [self::PROMO_PATH])),
+            'couponText' => self::short($this->firstText($xp, self::COUPON_PATHS)),
+        ];
 
         if ($price === null) {
-            $availability = $this->firstText($xp, ['//div[@id="availability"]']);
             $source = ($availability !== null && stripos($availability, 'unavailable') !== false)
                 ? 'Unavailable'
                 : 'No buy box';
+            $status = match (true) {
+                $availability !== null && preg_match('/unavailable|out of stock/i', $availability) === 1 => 'unavailable',
+                $this->firstText($xp, ['//span[@id="productTitle"]']) === null => 'parse_failed',
+                default => 'no_offer',
+            };
 
-            return ['price' => null, 'pageList' => $list, 'source' => $source, 'blocked' => false, 'deliveryText' => $delivery];
+            return ['price' => null, 'pageList' => $list, 'source' => $source, 'blocked' => false, 'deliveryText' => $delivery, 'status' => $status] + $extras;
         }
 
         return [
@@ -321,7 +369,33 @@ class AmazonScraperProvider implements PriceProvider
             'source' => $this->seller($xp),
             'blocked' => false,
             'deliveryText' => $delivery,
-        ];
+            'status' => 'ok',
+        ] + $extras;
+    }
+
+    /** @return array{status: string, snsPrice: null, availabilityText: null, dealBadge: null, promoText: null, couponText: null} */
+    private static function noExtras(string $status): array
+    {
+        return ['status' => $status, 'snsPrice' => null, 'availabilityText' => null, 'dealBadge' => null, 'promoText' => null, 'couponText' => null];
+    }
+
+    /**
+     * Collapsed whitespace, the text before a " | Terms" link, and at most
+     * 255 characters. Amazon repeats some text for screen readers, so a value
+     * that is the same half twice is cut to one.
+     */
+    private static function short(?string $text): ?string
+    {
+        if ($text === null) {
+            return null;
+        }
+        $text = trim(explode(' | Terms', trim(preg_replace('/\s+/u', ' ', $text) ?? $text))[0]);
+        $half = intdiv(mb_strlen($text), 2);
+        if ($half > 0 && mb_substr($text, 0, $half) === trim(mb_substr($text, $half))) {
+            $text = mb_substr($text, 0, $half);
+        }
+
+        return $text === '' ? null : mb_substr($text, 0, 255);
     }
 
     /** The primary buy-box delivery promise, e.g. "Tomorrow, August 14" or "Monday, August 17". */

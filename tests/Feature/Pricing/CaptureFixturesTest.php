@@ -27,7 +27,7 @@ class CaptureFixturesTest extends TestCase
           <div id="corePriceDisplay_desktop_feature_div"><span class="a-price priceToPay"><span class="a-offscreen">$24.99</span></span>
             <span class="a-price a-text-price"><span class="a-offscreen">$29.99</span></span></div>
           <div id="merchantInfoFeature_feature_div"><span class="offer-display-feature-text-message">Amazon.ca</span></div>
-          <div id="couponBadge">Apply $2 coupon</div>
+          <div id="couponsInBuybox_feature_div">Apply $2 coupon</div>
         </body></html>
         HTML;
 

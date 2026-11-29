@@ -118,7 +118,7 @@ class PricingCaptureFixturesCommand extends Command
             if ($html !== null) {
                 $disk->put(self::DIR."/raw/{$asin}.html", $html);
                 $disk->put(self::DIR."/clean/{$asin}.html", FixtureCleaner::clean($html));
-                $entry += $this->describe($provider->parse($html), $html);
+                $entry += $this->describe($provider->parse($html));
             }
             $manifest['pages'][$asin] = $entry;
         }
@@ -255,19 +255,22 @@ class PricingCaptureFixturesCommand extends Command
     /**
      * What the page turned out to be, without its prices or the seller's name.
      *
-     * @param  array{price: ?float, pageList: ?float, source: string, blocked: bool, deliveryText: ?string}  $parsed
+     * @param  array<string, mixed>  $parsed  AmazonScraperProvider::parse()
      */
-    private function describe(array $parsed, string $html): array
+    private function describe(array $parsed): array
     {
         $seller = match (true) {
             $parsed['blocked'] => 'bot check',
             in_array($parsed['source'], self::NOT_SELLERS, true) => $parsed['source'],
             default => 'third party',
         };
+        // From the parser's own fields. The first version matched words that
+        // are in every page's template, so it said yes on every page.
         $mentions = array_keys(array_filter([
-            'deal' => (bool) preg_match('/dealBadge|Limited time deal|Lightning Deal/i', $html),
-            'coupon' => (bool) preg_match('/couponBadge|promoPriceBlockMessage|Apply \$?[0-9.,]+ coupon/i', $html),
-            'subscribe & save' => (bool) preg_match('/snsAccordion|Subscribe &amp; Save|Subscribe & Save/i', $html),
+            'deal' => $parsed['dealBadge'] !== null,
+            'coupon' => $parsed['couponText'] !== null,
+            'promotion' => $parsed['promoText'] !== null,
+            'subscribe & save' => $parsed['snsPrice'] !== null,
         ]));
 
         return [
