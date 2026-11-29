@@ -44,12 +44,25 @@ A note on dates: the entries below dated 2026-12-01 to 2026-12-08 were written o
 - **Delivery counts (Lesley):** from 00:15 UTC, 100 deliveries accepted and 88 rejected, and 25 webhook events saved in the hour before. The rejections are assumed to be retries; to be checked hourly.
 - **Found issue 36:** `stockout:register-webhook` now prints the Shopify app it is acting as, and warns when `STOCKOUT_SHOPIFY_ACCESS_TOKEN` is set. Two new tests in `LostSalesFixesTest`. 872 pass on SQLite. Not re-run on MariaDB, since it touches no queries. Pint is clean.
 
+### Old app's subscriptions deleted (verified live, from Lesley's output, 2026-11-29)
+- **How:** through tinker on the server, using this app's clients, since the same Shopify apps own both apps' subscriptions. Every delete returned its ID with no errors.
+- **Lost Sales:** the `tools.biosteel.com` `INVENTORY_LEVELS_UPDATE` subscription (from 2026-09-28) was deleted. Only this app's subscription is left.
+- **ASP:** the four `tools.biosteel.com` subscriptions on each of CP and BS were deleted (`ORDERS_CREATE`, `ORDERS_UPDATED`, `ORDERS_CANCELLED`, `REFUNDS_CREATE`). The four `tools.coachwoodgroup.com` subscriptions on each store are untouched.
+- **The ASP tokens' apps:** the CP token acts as the app "Canadian Protein: Eesel - Ai", and the BS token as "BioSteel: TeamSponsorship". The ASP subscriptions belong to those apps. Uninstalling either app, or rotating its secret, stops ASP's webhooks for that store.
+- **Consequence:** the old app no longer gets these events. That's fine, since those tools are off there. A `cutover:undo` of either group would need the old app's subscriptions registered again from the old app.
+- `tools.biosteel.com` can now point here without events arriving twice.
+- **ASP deliveries since:** 1,104, all accepted (200).
+
+### After-move checks: done (from Lesley)
+- **Lost Sales 401s stopped:** the last one was in the 08:00 hour of the log, and only 200s since. All 55 came from `Shopify-Captain-Hook`, so these were Shopify's retries of the earlier failures dying out, as assumed. The log had rotated, so it held nothing before 06:00.
+- **The rest:** one real sponsorship, one real edit in each listings editor, and `listings:audit-run` set back to `0 8 * * *` in Admin > Scheduler.
+
 ### Open questions
 - Should the wrongly dated entries in this log and the other docs be corrected to their real dates? The migration names stay.
-- Should a `shopify:webhooks` command list the subscriptions and delete the old app's?
+- Should a `shopify:webhooks` command list the subscriptions and delete the old app's? It is less pressing now that the deletions are done; it would help if the domain or an app ever changes.
 
 ### Next step
-The after-move checks: webhook deliveries arriving, one real sponsorship, one real edit in each listings editor, and `listings:audit-run` back to `0 8 * * *`. Then the next phase. Phase 2 (Pricing Intelligence) is recommended over Phase 1 (Data foundation), and it starts with a written plan for Lesley to approve.
+The after-move checks are done. Next is the next phase. Phase 2 (Pricing Intelligence) is recommended over Phase 1 (Data foundation), and it starts with a written plan for Lesley to approve.
 
 ## 2026-12-08: `legacy:sync` on the server ran out of memory
 
