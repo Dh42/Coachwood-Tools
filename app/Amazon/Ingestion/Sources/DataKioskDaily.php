@@ -63,20 +63,18 @@ class DataKioskDaily extends DataKioskSource
         // day: the Reports API and the old weekly report show 0 for the same
         // ASIN and week (verified live 2026-11-29, compare:amazon-data). A
         // block not in the query at all is left out, so it stays unknown.
+        //
+        // Every daily query (backfill and history grab) asks for ordered and
+        // shipped units, so a row without them, in any form (block missing,
+        // null, or units null), had none. Verified live 2026-11-29: the old
+        // weekly report shows 0 shipped for every such ASIN and week.
         $values = [];
-        if (self::empty($m, 'orders', 'orderedUnitsWithRevenue')) {
-            $values += ['ordered_units' => 0, 'ordered_revenue' => 0.0];
-        } elseif (self::has($m, 'orders', 'orderedUnitsWithRevenue')) {
-            $values['ordered_units'] = self::int($m['orders']['orderedUnitsWithRevenue']['units'] ?? null);
-            if (self::has($m, 'orders', 'orderedUnitsWithRevenue', 'value')) {
-                $values['ordered_revenue'] = self::amount($m, 'orders', 'orderedUnitsWithRevenue', 'value', 'amount');
-            }
-        }
-        if (self::empty($m, 'shippedOrders', 'shippedUnitsWithRevenue')) {
-            $values += ['shipped_units' => 0, 'shipped_revenue' => 0.0];
-        } elseif (self::has($m, 'shippedOrders', 'shippedUnitsWithRevenue')) {
-            $values['shipped_units'] = self::int($m['shippedOrders']['shippedUnitsWithRevenue']['units'] ?? null);
-            $values['shipped_revenue'] = self::amount($m, 'shippedOrders', 'shippedUnitsWithRevenue', 'value', 'amount');
+        foreach (['ordered' => ['orders', 'orderedUnitsWithRevenue'], 'shipped' => ['shippedOrders', 'shippedUnitsWithRevenue']] as $prefix => [$block, $field]) {
+            $units = self::int($m[$block][$field]['units'] ?? null);
+            $revenue = self::amount($m, $block, $field, 'value', 'amount');
+            $values["{$prefix}_units"] = $units ?? 0;
+            // Revenue is unknown only when units were sent without it.
+            $values["{$prefix}_revenue"] = $revenue ?? ($units === null || $units === 0 ? 0.0 : null);
         }
         if (self::empty($m, 'costs', 'shippedCogs')) {
             $values['shipped_cogs'] = 0.0;

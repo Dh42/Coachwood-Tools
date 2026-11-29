@@ -7,6 +7,27 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-29: products moved; the second form of "nothing shipped"
+
+### Verified live (Lesley's server run)
+- **Products moved:** `cutover:move products` ran. The final import and `compare:products` matched on all 6 tables. Products are now edited only here, and `legacy:import-products` skips them.
+- **`amazon:reprocess data-kiosk-daily`:** re-read 23 saved documents, the history grab plus 22 backfill windows. Every period came back complete.
+- **What the reprocess changed:**
+  - Shipped COGS now matches.
+  - The same 49 rows are still "none here" on shipped units and revenue. Data Kiosk leaves those out in a different form from a null block: either the block is missing, or units are sent as null.
+
+### What changed
+- **`DataKioskDaily`:** every daily query asks for ordered and shipped units. So on a row Amazon sent, ordered or shipped units missing in any form now means 0, with 0 revenue. Revenue stays unknown only when units came without it.
+- **The test now covers all three forms:** a null block, no block at all, and units sent as null. It fails on the parser that was deployed.
+
+### Test status
+1,098 tests pass, and Pint is clean.
+
+### Next step
+After the deploy, Lesley runs:
+- `amazon:reprocess data-kiosk-daily`
+- `compare:amazon-data`
+
 ## 2026-11-29: Data Kiosk "nothing shipped" read as zero; `amazon:reprocess`
 
 ### Verified live (Lesley's server run, counts only)

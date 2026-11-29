@@ -329,12 +329,21 @@ class IngestionPipelineTest extends TestCase
             'orders' => ['orderedUnitsWithRevenue' => ['units' => 4, 'value' => ['amount' => 40, 'currencyCode' => 'CAD']]],
             'shippedOrders' => null, 'costs' => ['shippedCogs' => null], 'customerSatisfaction' => null,
         ]]]]);
-        $this->amazon->push(FetchResult::ok($day('2026-10-05')."\n".$day('2026-10-06')."\n"));
+        // The other forms seen for "nothing shipped": no block at all, or units sent as null.
+        $other = fn (string $d, array $shipped) => json_encode(['startDate' => $d, 'endDate' => $d, 'metrics' => [['groupByKey' => ['asin' => self::B], 'metrics' => [
+            'orders' => ['orderedUnitsWithRevenue' => ['units' => 2, 'value' => ['amount' => 20, 'currencyCode' => 'CAD']]],
+        ] + $shipped]]]);
+        $this->amazon->push(FetchResult::ok($day('2026-10-05')."\n".$day('2026-10-06')."\n"
+            .$other('2026-10-05', [])."\n".$other('2026-10-06', ['shippedOrders' => ['shippedUnitsWithRevenue' => ['units' => null, 'value' => null]]])."\n"));
         $this->artisan('amazon:backfill-daily', ['--from' => '2026-10-05', '--to' => '2026-10-06'])->assertSuccessful();
 
         $fact = $this->fact(self::A, '2026-10-05');
         $this->assertSame([4, 0, 0, 0], [(int) $fact->ordered_units, $fact->shipped_units, (int) $fact->shipped_cogs, $fact->customer_returns]);
         $this->assertEquals(0.0, (float) $fact->shipped_revenue);
+        foreach (['2026-10-05', '2026-10-06'] as $d) {
+            $this->assertSame([2, 0], [(int) $this->fact(self::B, $d)->ordered_units, $this->fact(self::B, $d)->shipped_units], $d);
+            $this->assertNotNull($this->fact(self::B, $d)->shipped_revenue, $d);
+        }
 
         // Facts stored by the first parser are put right from the saved document, with no Amazon call.
         DB::table('amazon_asin_daily_facts')->update(['shipped_units' => null, 'shipped_revenue' => null, 'shipped_cogs' => null]);
