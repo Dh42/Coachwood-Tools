@@ -58,6 +58,7 @@ class PricingCaptureFixturesCommand extends Command
         {--asin=* : The ASINs to fetch (up to 15)}
         {--pick : Choose the ASINs from the old app\'s latest complete scan, one set per kind of page}
         {--province=ON : The guest location to fetch as}
+        {--offers-only : Fetch only the SP-API offers again, for --asin or the pages already saved; no Amazon.ca pages}
         {--force : Skip the confirmation}';
 
     protected $description = 'One-off, read-only: save up to 15 Amazon.ca product pages and their SP-API offers as test fixtures';
@@ -73,6 +74,9 @@ class PricingCaptureFixturesCommand extends Command
 
         $kinds = [];
         $asins = array_values(array_unique(array_filter(array_map('trim', (array) $this->option('asin')))));
+        if ($this->option('offers-only')) {
+            return $this->offersOnly($asins);
+        }
         if ($this->option('pick')) {
             $kinds = $this->pick();
             $asins = array_values(array_unique([...$asins, ...array_keys($kinds)]));
@@ -130,7 +134,66 @@ class PricingCaptureFixturesCommand extends Command
         }
 
         $disk->put(self::DIR.'/manifest.json', FixtureCleaner::json($manifest));
+        $this->summarise($manifest);
 
+        return self::SUCCESS;
+    }
+
+    /**
+     * Only the offers, again: for when the pages were saved but the offers
+     * call was refused (it was, on 2026-11-29, until the seller account was
+     * authorized again). No Amazon.ca page is fetched.
+     *
+     * @param  list<string>  $asins  empty means every page in the manifest
+     */
+    private function offersOnly(array $asins): int
+    {
+        $disk = Storage::disk('local');
+        $manifest = $disk->exists(self::DIR.'/manifest.json')
+            ? json_decode($disk->get(self::DIR.'/manifest.json'), true)
+            : ['captured_at' => now()->toIso8601String(), 'province' => null, 'pages' => []];
+        $asins = $asins !== [] ? $asins : array_keys($manifest['pages']);
+        $sellerToken = config('services.sp_api.seller_refresh_token');
+
+        if ($asins === []) {
+            $this->error('No saved pages to fetch offers for. Give --asin.');
+
+            return self::INVALID;
+        }
+        if (count($asins) > self::MAX_ASINS) {
+            $this->error(count($asins).' ASINs given; the limit is '.self::MAX_ASINS.'.');
+
+            return self::INVALID;
+        }
+        if (blank($sellerToken)) {
+            $this->error('SP_API_SELLER_REFRESH_TOKEN is empty.');
+
+            return self::FAILURE;
+        }
+
+        $this->line(sprintf('Fetches the SP-API offers for %d ASINs. No Amazon.ca pages.', count($asins)));
+        if (! $this->option('force') && ! $this->confirm('Continue?', true)) {
+            return self::FAILURE;
+        }
+
+        $client = $this->laravel->make(ProbeClient::class);
+        foreach ($asins as $i => $asin) {
+            if ($i > 0) {
+                Sleep::for(2100)->milliseconds(); // getItemOffers: 0.5 requests a second [D]
+            }
+            $manifest['pages'][$asin] = array_merge($manifest['pages'][$asin] ?? ['picked_as' => 'given', 'page' => 'not fetched'],
+                $this->offers($client, $asin, $sellerToken, $disk));
+        }
+
+        $disk->put(self::DIR.'/manifest.json', FixtureCleaner::json($manifest));
+        $this->summarise($manifest);
+
+        return self::SUCCESS;
+    }
+
+    private function summarise(array $manifest): void
+    {
+        $disk = Storage::disk('local');
         $this->table(['ASIN', 'Picked as', 'Page', 'Seller', 'Price', 'List', 'Delivery', 'Deal/coupon/S&S text', 'Offers'],
             array_map(fn (string $asin, array $e) => [
                 $asin, $e['picked_as'], $e['page'], $e['seller'] ?? '', $e['has_price'] ?? '', $e['has_list_price'] ?? '',
@@ -140,8 +203,6 @@ class PricingCaptureFixturesCommand extends Command
         $this->line('Saved in '.$disk->path(self::DIR).'. The raw/ pages stay on the server.');
         $this->line('Send the clean/ folder and manifest.json, for example:');
         $this->line('  tar -czf ~/pricing-fixtures.tar.gz -C '.$disk->path(self::DIR).' clean manifest.json');
-
-        return self::SUCCESS;
     }
 
     /**

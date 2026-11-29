@@ -588,6 +588,7 @@ This saves up to 15 Amazon.ca product pages, and the SP-API offers for each, as 
 PHP="sudo -u $(stat -c %U .) /opt/plesk/php/8.4/bin/php artisan"
 $PHP pricing:capture-fixtures --pick                  # 12 ASINs picked from the old app's latest complete scan, one set per kind of page
 $PHP pricing:capture-fixtures --asin=<ASIN> --asin=<ASIN>   # or name them (up to 15 in all)
+$PHP pricing:capture-fixtures --offers-only             # only the SP-API offers again, for the pages already saved
 ```
 
 - **What it picks:** with `--pick`, it reads the old app's latest complete scan, Ontario rows, through the read-only `legacy` connection. It takes 2 pages sold by Amazon.ca, 2 discounted, 1 below cost, 3 with another seller in the buy box, 2 with no buy box and 2 unavailable. Deals, coupons and Subscribe & Save can't be chosen in advance, so the summary says which pages turned out to mention one. Add `--asin` for any page you know has one.

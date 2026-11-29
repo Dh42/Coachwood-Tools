@@ -43,8 +43,22 @@ Labels follow the old practice:
   - The old app's scans start on even hours in the server's timezone (task timezone empty).
 - **From docs:** `getItemOffers` allows 0.5 requests a second, so the command waits 2.1 s between calls.
 
+### Capture run (verified live, from Lesley's output)
+- **Pages:** all 12 pages were saved, one or more of each kind: Amazon selling, discounted, below cost, another seller winning, no buy box, unavailable.
+- **The deal, coupon and S&S hint is wrong:** it said yes on every page, so those words are in Amazon's page template. Real detection will come from the saved pages.
+- **Offers:** every `getItemOffers` call returned 403 "Access to requested resource is denied". On 2026-11-26 the same call returned 200 with 2 offers (`summary.json`).
+- **The probe re-run:** `amazon:probe --only=api.seller_marketplaces --only=api.seller_offers_ca` gave 403 on both. Both had passed on 2026-11-26.
+- **What still works:** the token exchange succeeds, and the SC Listings Editor, which uses the same seller token, made a real edit after the move.
+- **Fixed (verified live, Lesley):**
+  - The vendor and seller accounts were both authorized again, with their roles checked. The new tokens are in this app's `.env`.
+  - The probe re-run passed all three: vendor orders (100 rows), seller marketplaces (7), and seller offers on Amazon.ca (2).
+  - Which role had gone missing wasn't recorded.
+- **Still to check:** the old app's own vendor token. It wasn't changed. Its SP-API tasks run 03:00–08:00 UTC; if they fail, it needs the new vendor token too (assumed that earlier tokens stay valid).
+- **New `--offers-only` option:** it fetches only the offers again, for the pages already saved, with no Amazon.ca page requests. Test in `CaptureFixturesTest`. 893 pass, and Pint is clean.
+
 ### Next step
-Lesley runs `pricing:capture-fixtures --pick` on the server, away from the old scans, and sends `pricing-fixtures.tar.gz`. I read the cleaned pages, commit the good ones as fixtures, and add parser tests on them. Then come the split statuses and the new fields (rest of step 1).
+- **On the server:** Lesley runs `pricing:capture-fixtures --offers-only`, then makes the archive again and sends it.
+- **Then:** I read the cleaned pages and offers, commit the good ones as fixtures, and write the parser tests. After that come the split statuses and the new fields (rest of step 1).
 
 ## 2026-11-28: `legacy:sync` rehearsed on the server, Phase 0 signed off, every group moved
 

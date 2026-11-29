@@ -156,6 +156,27 @@ class CaptureFixturesTest extends TestCase
         $this->assertSame([], FakeAmazonScraper::$fetched);
     }
 
+    public function test_offers_only_fetches_the_offers_for_the_saved_pages_and_no_page(): void
+    {
+        $this->fakeScraper();
+        $this->fakeSpApi();
+        Storage::disk('local')->put('pricing/fixtures/manifest.json', json_encode(['captured_at' => 'x', 'province' => 'ON', 'pages' => [
+            'B0MADEUP01' => ['picked_as' => 'amazon', 'page' => 'saved', 'seller' => 'Amazon.ca', 'offers' => 'HTTP 403'],
+            'B0MADEUP02' => ['picked_as' => 'no_buy_box', 'page' => 'saved', 'seller' => 'No buy box', 'offers' => 'HTTP 403'],
+        ]]));
+
+        $this->artisan('pricing:capture-fixtures', ['--offers-only' => true, '--force' => true])
+            ->expectsOutputToContain('No Amazon.ca pages')
+            ->assertSuccessful();
+
+        $this->assertSame([], FakeAmazonScraper::$fetched);
+        $manifest = json_decode(Storage::disk('local')->get('pricing/fixtures/manifest.json'), true);
+        $this->assertSame('2 offers', $manifest['pages']['B0MADEUP02']['offers']);
+        $this->assertSame('amazon', $manifest['pages']['B0MADEUP01']['picked_as'], 'the page details are kept');
+        $this->assertTrue(Storage::disk('local')->exists('pricing/fixtures/clean/B0MADEUP01.offers.json'));
+        Http::assertSentCount(3); // the token, then one offers call per ASIN
+    }
+
     public function test_nothing_is_fetched_when_the_location_cookie_fails(): void
     {
         $this->fakeScraper(cookieFails: true);
