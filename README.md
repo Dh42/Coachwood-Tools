@@ -506,6 +506,37 @@ The command lists the group's tasks here and its next steps (webhooks, schedule 
 
 **Rolling back:** `cutover:undo <group>`, then switch it back on in the old app and point any webhooks back. Anything written here since the move isn't in the old app.
 
+### Shopify webhook subscriptions
+
+Subscriptions made through the API don't show in the Shopify admin. Each one belongs to the Shopify app whose token created it, and Shopify signs its deliveries with that app's secret. This app's clients can list and delete their own app's subscriptions, so these tinker commands do both. Run them on the server with `PHP` set as above, and run `set +H` first so bash leaves the `!` alone.
+
+**List** (read-only). This prints the app each client acts as, then each subscription's ID, topic and URL:
+
+```bash
+# Lost Sales (Stockout app, BioSteel store)
+$PHP tinker --execute="print_r(app(App\Services\Stockout\ShopifyGraphQlClient::class)->query('{ currentAppInstallation { app { title } } webhookSubscriptions(first: 25) { edges { node { id topic uri createdAt } } } }')['data']);"
+
+# ASP Tracker, both stores
+$PHP tinker --execute="foreach (['CP','BS'] as \$s) { \$r = App\Services\AspTracker\OrderFetcher::client(\$s)->query('{ currentAppInstallation { app { title } } webhookSubscriptions(first: 50) { edges { node { id topic uri } } } }'); echo \$s.' as '.(\$r['data']['currentAppInstallation']['app']['title'] ?? '?').PHP_EOL; foreach (\$r['data']['webhookSubscriptions']['edges'] ?? [] as \$e) { echo '  '.\$e['node']['id'].' '.\$e['node']['topic'].' '.\$e['node']['uri'].PHP_EOL; } }"
+```
+
+**Delete one** by its ID from the list. Use the ASP client (`App\Services\AspTracker\OrderFetcher::client('CP')` or `'BS'`) in place of the Stockout one for an ASP subscription:
+
+```bash
+set +H
+$PHP tinker --execute="print_r(app(App\Services\Stockout\ShopifyGraphQlClient::class)->query('mutation(\$id: ID!) { webhookSubscriptionDelete(id: \$id) { deletedWebhookSubscriptionId userErrors { message } } }', ['id' => 'gid://shopify/WebhookSubscription/<id>'])['data']);"
+```
+
+**Create:** use `stockout:register-webhook` and `asp:register-webhooks CP|BS`, not tinker. They skip a subscription that already exists, and they refuse until the group has moved.
+
+**History (2026-11-29):** the old app's subscriptions at `tools.biosteel.com` were deleted this way: one for Lost Sales and four on each ASP store. A `cutover:undo` of either group would need them registered again from the old app.
+
+**Checking deliveries:** look at the status codes in the access log. A 401 means the signature didn't match the secret in `.env`, so the subscription belongs to a different app.
+
+```bash
+grep "webhooks/shopify" /var/www/vhosts/system/tools.coachwoodgroup.com/logs/access_ssl_log | awk '{print $7, $9}' | sort | uniq -c
+```
+
 ## One-time commands
 
 ### `amazon:probe` (Phase 0)
@@ -548,6 +579,24 @@ sudo -u "$(stat -c %U .)" /opt/plesk/php/8.4/bin/php artisan amazon:history-grab
 - **Safe to send:** `manifest.json`, which holds the queries, statuses and counts.
 - **Failures:** running the command again fetches only what failed.
 - **Safety:** nothing is written to the database. The client refuses any write.
+
+### `pricing:capture-fixtures` (one-off, Phase 2)
+
+This saves up to 15 Amazon.ca product pages, and the SP-API offers for each, as test fixtures for the price parser (Phase 2 plan, step 1). It uses the old scanner's own fetching code, as a guest in one province, in one pass with no retries. The old app scans from the same IP address, so run it once, away from its scans: they start every even hour, and each run stops itself after 25 minutes.
+
+```bash
+PHP="sudo -u $(stat -c %U .) /opt/plesk/php/8.4/bin/php artisan"
+$PHP pricing:capture-fixtures --pick                  # 12 ASINs picked from the old app's latest complete scan, one set per kind of page
+$PHP pricing:capture-fixtures --asin=<ASIN> --asin=<ASIN>   # or name them (up to 15 in all)
+```
+
+- **What it picks:** with `--pick`, it reads the old app's latest complete scan, Ontario rows, through the read-only `legacy` connection. It takes 2 pages sold by Amazon.ca, 2 discounted, 1 below cost, 3 with another seller in the buy box, 2 with no buy box and 2 unavailable. Deals, coupons and Subscribe & Save can't be chosen in advance, so the summary says which pages turned out to mention one. Add `--asin` for any page you know has one.
+- **Calls:** the guest-location handshake, one GET per page, and one `getItemOffers` GET per ASIN with the seller token, 2 seconds apart. Nothing is written to Amazon or the database.
+- **Output:** files go to `storage/app/private/pricing/fixtures/`:
+  - `raw/` holds the pages as fetched. They stay on the server.
+  - `clean/` holds each page with its scripts, styles and session values removed, plus the offers JSON.
+  - `manifest.json` lists what each page turned out to be. Prices and seller names are left out.
+- **Sending:** `tar -czf ~/pricing-fixtures.tar.gz -C storage/app/private/pricing/fixtures clean manifest.json`, then send the archive. The cleaned pages are read before any is committed.
 
 ## Documents
 

@@ -2,6 +2,22 @@
 
 Each entry records a decision that replaces or adds to a default in `docs/build-spec.md`. Where this file and the spec differ, this file wins. Newest first.
 
+## 2026-11-29: Phase 2 plan approved
+
+Decided by Lesley, answering section 9 of `docs/phase-2-plan.md`. Recorded under its real date; the entries below dated December were written 27–28 November.
+
+| Topic | Decision | Replaces |
+| --- | --- | --- |
+| Next phase | Phase 2 (Pricing Intelligence) before Phase 1 | |
+| Scanner switch | The old app keeps scanning Amazon.ca until the end of Phase 3, because five old tools read its `price_checks`. Until then Pricing Intelligence runs on an hourly copy, and the new scanner is built and tested on saved pages | Spec 14.2: switch at Phase 2's gate |
+| Other sellers' offers | From SP-API `getItemOffers` with the seller token, not from scraped offer pages. Seller names are mapped by hand | Spec 10.2 (page collector) and section 8 (seller APIs out of scope) |
+| Saved pages | `pricing:capture-fixtures` may fetch about 15 Amazon.ca pages once, on the server. The cleaned copies are committed as test fixtures | |
+| Costco | Lesley keeps the table current. There are three products, all exclusive to Costco, so none is matched to an Amazon product | Spec 10.5 for Costco |
+| Shopify provider | BioSteel store only for now | |
+| Name | "Pricing Intelligence" at `/tools/pricing-intelligence`. `/tools/price-monitor` redirects, and access is carried over | |
+| Unit specs | Not in Phase 2. Equivalent-pack matches store a verified pack ratio | Spec 17: unit specs supplied for Phase 2 |
+| Thresholds | The spec's starting values: an event logs at 2%, and alerts at 8% in 24 hours or 10% below the 30-day median. Tier A is the top 30 by revenue, every 4 hours. The daily ceiling is 800 pages | |
+
 ## 2026-12-07: tools move one group at a time
 
 | Topic | Decision | Replaces |

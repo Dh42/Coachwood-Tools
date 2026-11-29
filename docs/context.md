@@ -7,6 +7,43 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-29: Phase 2 plan approved; step 1 started (scraper port, capture command)
+
+### What changed
+- **Phase 2 plan approved** (`docs/phase-2-plan.md`, decision 2026-11-29). In summary:
+  - The old app keeps scanning until the end of Phase 3.
+  - Offers come from SP-API.
+  - Costco's three products are exclusive, so none is matched to Amazon.
+  - Shopify is the BioSteel store only.
+  - The tool is renamed Pricing Intelligence.
+  - Unit specs wait for Phase 1.
+  - The spec's starting thresholds are kept.
+- **Ported from the old app:**
+  - **Code:** `App\Services\PriceMonitor`'s `CheckEvaluator`, `DeliveryDateParser`, `PriceProvider`, `AmazonScraperProvider` and `DemoProvider`, and `config/price_monitor.php`. Old names are kept so the tests carry over.
+  - **Tests:** `CheckEvaluatorTest` (7) and `DeliveryDateParserTest` (7), unchanged. Both failed first, then passed.
+- **`AmazonScraperProvider`:** the fetching and parsing are unchanged. Three things changed:
+  - it is no longer `final`
+  - `parse()` is public
+  - it has a new `fetchHtml()`, which returns the raw pages in the same waves
+- **New one-off `pricing:capture-fixtures`** (README, One-time commands). It is read-only, and Lesley runs it on the server:
+  - It fetches up to 15 Amazon.ca pages once, with the old scanner's code, plus `getItemOffers` for each with the seller token, through the read-only `ProbeClient`.
+  - It saves raw and cleaned copies. `App\Pricing\Fixtures\FixtureCleaner` removes scripts, styles and session, token and CSRF values.
+  - `--pick` chooses ASINs by kind from the old app's latest complete scan.
+- **Tests:** `CaptureFixturesTest` (5). A stand-in scraper (`Tests\Feature\Pricing\FakeAmazonScraper`) replaces the network calls, and the SP-API is faked.
+- **README:** the Shopify webhook commands (previous entry), and the capture command.
+
+### Test status
+891 pass on SQLite (parallel), and Pint is clean. Not run on MariaDB, since nothing here touches a query that differs.
+
+### Verified, from docs, assumed
+- **Assumed:**
+  - Nothing the parser reads is inside a `<script>`. Today's parser reads only HTML elements, but Subscribe & Save or coupon data might live in a script on real pages. The raw pages stay on the server to check this.
+  - The old app's scans start on even hours in the server's timezone (task timezone empty).
+- **From docs:** `getItemOffers` allows 0.5 requests a second, so the command waits 2.1 s between calls.
+
+### Next step
+Lesley runs `pricing:capture-fixtures --pick` on the server, away from the old scans, and sends `pricing-fixtures.tar.gz`. I read the cleaned pages, commit the good ones as fixtures, and add parser tests on them. Then come the split statuses and the new fields (rest of step 1).
+
 ## 2026-11-28: `legacy:sync` rehearsed on the server, Phase 0 signed off, every group moved
 
 A note on dates: the entries below dated 2026-12-01 to 2026-12-08 were written on 2026-11-27 and 2026-11-28 (see the git history). They were dated wrongly, and so were the migration file names of the same steps. The migration names are left alone, since the server has already run them.
@@ -57,12 +94,19 @@ A note on dates: the entries below dated 2026-12-01 to 2026-12-08 were written o
 - **Lost Sales 401s stopped:** the last one was in the 08:00 hour of the log, and only 200s since. All 55 came from `Shopify-Captain-Hook`, so these were Shopify's retries of the earlier failures dying out, as assumed. The log had rotated, so it held nothing before 06:00.
 - **The rest:** one real sponsorship, one real edit in each listings editor, and `listings:audit-run` set back to `0 8 * * *` in Admin > Scheduler.
 
-### Open questions
-- Should the wrongly dated entries in this log and the other docs be corrected to their real dates? The migration names stay.
-- Should a `shopify:webhooks` command list the subscriptions and delete the old app's? It is less pressing now that the deletions are done; it would help if the domain or an app ever changes.
+### Answered (Lesley, 2026-11-29)
+- **The wrongly dated entries:** left as they are.
+- **No `shopify:webhooks` command.** The tinker commands for listing and deleting subscriptions are in the README instead (Moving tools from the old app > Shopify webhook subscriptions).
 
 ### Next step
-The after-move checks are done. Next is the next phase. Phase 2 (Pricing Intelligence) is recommended over Phase 1 (Data foundation), and it starts with a written plan for Lesley to approve.
+The after-move checks are done. Lesley chose Phase 2 (2026-11-29). The draft plan is `docs/phase-2-plan.md`, waiting for the answers to its section 9 before step 1.
+- **The plan's main finding:** five tools still in the old app read `price_checks`. Moving the scanner at Phase 2's gate, as spec 14.2 says, would freeze their prices until Phase 3. The plan recommends leaving the old app scanning until then, and running Pricing Intelligence on an hourly copy.
+- **Facts the plan relies on:**
+  - The old `deal_funding_asks` table is empty.
+  - `price_checks` holds 52,360 rows from 2026-08-16, in 102 complete runs, over 132 active products.
+  - The seller column separates the old `nooffer` rows into failed fetches, unavailable and no buy box.
+
+  All three were read from the local restored copy. Counts only. Phase 2 (Pricing Intelligence) is recommended over Phase 1 (Data foundation), and it starts with a written plan for Lesley to approve.
 
 ## 2026-12-08: `legacy:sync` on the server ran out of memory
 
