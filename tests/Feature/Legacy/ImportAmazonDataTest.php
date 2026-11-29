@@ -267,6 +267,48 @@ class ImportAmazonDataTest extends TestCase
         $this->assertSame(2, AmazonDataComparison::streaks()['weekly_costs']);
     }
 
+    public function test_a_forecast_pull_that_matches_the_old_copy_is_compared_and_differences_say_which_side(): void
+    {
+        $this->artisan('legacy:import-amazon-data')->assertSuccessful();
+        $amazon = new FakeFetcher;
+        $this->app->instance(Fetcher::class, $amazon);
+        // This app's own pull returns the 2026-11-15 generation exactly as the old app captured it.
+        $amazon->push(FetchResult::ok(json_encode(['forecastByAsin' => [
+            ['forecastGenerationDate' => '2026-11-15', 'asin' => self::A, 'startDate' => '2026-11-22', 'endDate' => '2026-11-28', 'meanForecastUnits' => 11, 'p70ForecastUnits' => 12, 'p80ForecastUnits' => 14, 'p90ForecastUnits' => 18],
+        ]])));
+        $this->artisan('amazon:ingest', ['source' => 'amazon-forecast'])->assertSuccessful();
+
+        $this->assertSame(2, DB::table('amazon_forecast_vintages')->count(), 'Unchanged: no new revision.');
+        $results = (new AmazonDataComparison)->run();
+        $this->assertSame(['matched' => 1, 'within' => 1, 'status' => 'pass'], array_intersect_key($results['forecast'], array_flip(['matched', 'within', 'status'])));
+
+        $this->assertSame('zero here', AmazonDataComparison::side(0, 5));
+        $this->assertSame('zero in old app', AmazonDataComparison::side(5, 0));
+        $this->assertSame('none here', AmazonDataComparison::side(null, 5));
+        $this->assertSame('higher here', AmazonDataComparison::side(6, 5));
+    }
+
+    public function test_the_compare_command_reports_differences_by_period_and_side(): void
+    {
+        $amazon = new FakeFetcher;
+        $this->app->instance(Fetcher::class, $amazon);
+        $rows = [];
+        foreach (range(1, 7) as $d) {
+            $rows[] = ['date' => sprintf('2026-11-%02d', $d), 'asin' => self::A, 'units' => 10];
+            $rows[] = ['date' => sprintf('2026-11-%02d', $d), 'asin' => self::B, 'units' => 10, 'shipped' => 0];
+        }
+        $amazon->push(FetchResult::ok(FakeFetcher::sales($rows)));
+        $this->artisan('amazon:ingest', ['source' => 'vendor-sales-daily', '--from' => '2026-11-01', '--to' => '2026-11-07'])->assertSuccessful();
+        DB::connection('legacy')->table('amazon_vendor_sales')->insert(['asin' => 'B0MADEUP09', 'marketplace_id' => 'A2EUQ1WTGCTBG2', 'selling_program' => 'RETAIL', 'distributor_view' => 'MANUFACTURING',
+            'period_type' => 'week', 'period_start' => '2026-11-01', 'period_end' => '2026-11-07', 'currency' => 'CAD', 'pulled_at' => '2026-11-15 04:00:00']);
+
+        $this->artisan('compare:amazon-data')
+            ->expectsOutputToContain('by period: 2026-11-01 1')
+            ->expectsOutputToContain('which side: zero here 3')
+            ->expectsOutputToContain('1 row(s) only in the old app, 1 of them all zeros.')
+            ->assertSuccessful();
+    }
+
     public function test_diff_pct_treats_unknown_and_zero_carefully(): void
     {
         $this->assertSame(0.0, AmazonDataComparison::diffPct(null, null));

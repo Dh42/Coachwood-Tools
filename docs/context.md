@@ -7,6 +7,49 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-29: Phase 1 server run; comparison detail and forecast confirmation
+
+### Verified live (Lesley's server run, counts only)
+- **Products import:** it ran on the deploy before "adding product editing", so it listed 4 product tables, not 6. It needs running again.
+- **`legacy:import-amazon-data`:**
+  - `amazon_vendor_sales` 5,005 rows
+  - `nrp_cost_current` 8,700 rows
+  - traffic 3,707 rows
+  - Subscribe & Save 1,609 rows, with 98 partial-week rows skipped
+  - forecast 186,432 rows
+  - PO lines 55,861 rows
+- **History grab:** daily sales 2,651 rows over 38 days; weekly costs 359 rows and traffic 798 rows, 5 weeks each. All complete.
+- **`vendor-sales-daily`:** 1,365 rows for 2026-11-14 to 11-26 (8 complete days, 5 provisional).
+- **`amazon-forecast`:** 13,008 rows, all identical to the old app's copy.
+- **`amazon-backfill-daily`:** 678 days in 22 Data Kiosk requests, all usable. Daily sales now run from 2024-11-28 to 2026-11-26 with no gaps.
+- **`catalog:refresh`:** 322 ASINs, 122 not in products.
+- **`compare:amazon-data`, `sales_weekly`:**
+  - 753 matched rows: 704 within 0.5% and 49 outside
+  - the 49 are all shipped units, revenue and COGS, each off by 100%
+  - every example is in the week of 2026-10-04
+  - 138 rows are only in the old app
+  - every other family had no data yet
+
+### What changed
+- **`compare:amazon-data` says more about each difference.** It now prints:
+  - the rows outside 0.5%, by period
+  - which side each difference is on: zero here, zero in the old app, none here, higher or lower here
+  - how many old-only rows are all zeros, since an ASIN with no activity is legitimately absent
+- **Forecast confirmation.** A forecast pull that matches the old app's copy exactly wrote nothing, so the gate saw no rows to compare. Old-app rows it confirms unchanged are now marked as this app's pull. Test: `test_a_forecast_pull_that_matches_the_old_copy_is_compared_and_differences_say_which_side`. It fails without the fix.
+
+### Test status
+1,097 tests pass on SQLite, and Pint is clean.
+
+### Open question
+Week 2026-10-04's shipped figures differ completely for 49 ASINs. That week came from the Data Kiosk backfill, and the old app's row was last pulled on 2026-11-23 (local copy). The other weeks from the same Data Kiosk request match. The new output will show which side is empty.
+
+### Next step
+After the deploy, Lesley runs:
+- `legacy:import-products`
+- `compare:products`
+- `amazon:ingest amazon-forecast`
+- `compare:amazon-data`
+
 ## 2026-11-29: product editing moves here; unit spec CSV approved
 
 ### What changed

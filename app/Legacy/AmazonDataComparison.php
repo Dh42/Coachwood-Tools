@@ -195,9 +195,12 @@ final class AmazonDataComparison
      */
     private function compare(Collection $new, Collection $old, array $columns): array
     {
+        $onlyOld = $old->keys()->diff($new->keys());
         $result = ['matched' => 0, 'within' => 0, 'outside' => 0, 'max_diff_pct' => null, 'status' => 'no_data',
-            'only_new' => $new->keys()->diff($old->keys())->count(), 'only_old' => $old->keys()->diff($new->keys())->count(),
-            'fields' => [], 'examples' => []];
+            'only_new' => $new->keys()->diff($old->keys())->count(), 'only_old' => $onlyOld->count(),
+            // An ASIN absent here whose old row is all zeros is not a gap (spec 6.1: inactive ASINs are legitimately left out).
+            'only_old_all_zero' => $onlyOld->filter(fn ($key) => collect($columns)->every(fn ($oldColumn) => (float) ($old[$key]->{$oldColumn} ?? 0) == 0.0))->count(),
+            'fields' => [], 'examples' => [], 'by_period' => [], 'by_side' => []];
 
         foreach ($new as $key => $n) {
             $o = $old[$key] ?? null;
@@ -211,20 +214,45 @@ final class AmazonDataComparison
                 $worst = max($worst, $diff);
                 if ($diff > $this->tolerance) {
                     $result['fields'][$newColumn] = ($result['fields'][$newColumn] ?? 0) + 1;
+                    $side = self::side($n->{$newColumn}, $o->{$oldColumn});
+                    $result['by_side'][$side] = ($result['by_side'][$side] ?? 0) + 1;
                     if (count($result['examples']) < 10) {
-                        $result['examples'][] = sprintf('%s %s off by %s%%', $key, $newColumn, $diff >= 1000 ? '>1000' : number_format($diff, 2));
+                        $result['examples'][] = sprintf('%s %s off by %s%% (%s)', $key, $newColumn, $diff >= 1000 ? '>1000' : number_format($diff, 2), $side);
                     }
                 }
             }
-            $worst > $this->tolerance ? $result['outside']++ : $result['within']++;
+            if ($worst > $this->tolerance) {
+                $result['outside']++;
+                // The period part of the key (after the ASIN or PO number).
+                $period = (string) (explode('|', (string) $key, 2)[1] ?? '');
+                $result['by_period'][$period] = ($result['by_period'][$period] ?? 0) + 1;
+            } else {
+                $result['within']++;
+            }
             $result['max_diff_pct'] = max($result['max_diff_pct'] ?? 0, min($worst, 999999));
         }
+        ksort($result['by_period']);
 
         if ($result['matched'] > 0) {
             $result['status'] = $result['outside'] === 0 ? 'pass' : 'fail';
         }
 
         return $result;
+    }
+
+    /** Which side a difference is on, in words, never values. */
+    public static function side(mixed $new, mixed $old): string
+    {
+        $empty = fn ($v) => $v === null || (float) $v == 0.0;
+
+        return match (true) {
+            $new === null => 'none here',
+            $old === null => 'none in old app',
+            $empty($new) && ! $empty($old) => 'zero here',
+            $empty($old) && ! $empty($new) => 'zero in old app',
+            (float) $new > (float) $old => 'higher here',
+            default => 'lower here',
+        };
     }
 
     /** How far apart two values are, as a percentage of the old one. Both empty or both zero: 0. */

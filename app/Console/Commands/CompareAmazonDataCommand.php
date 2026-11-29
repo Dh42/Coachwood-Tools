@@ -32,9 +32,14 @@ class CompareAmazonDataCommand extends Command
         foreach ($results as $family => $r) {
             if ($r['fields'] !== []) {
                 $this->warn("{$family}: outside by field: ".collect($r['fields'])->map(fn ($n, $f) => "{$f} {$n}")->implode(', '));
+                $this->line('  by period: '.collect($r['by_period'])->map(fn ($n, $p) => "{$p} {$n}")->implode(', '));
+                $this->line('  which side: '.collect($r['by_side'])->map(fn ($n, $s) => "{$s} {$n}")->implode(', '));
                 foreach ($r['examples'] as $example) {
                     $this->line('  '.$example);
                 }
+            }
+            if ($r['only_old'] > 0) {
+                $this->line("{$family}: {$r['only_old']} row(s) only in the old app, {$r['only_old_all_zero']} of them all zeros.");
             }
         }
 

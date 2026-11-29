@@ -93,20 +93,29 @@ class AmazonForecast extends Source
     {
         $rows = array_values(array_filter($rows, fn ($r) => $r['generation_date'] !== null && $r['target_week_start'] !== null));
         $inserted = 0;
+        // Rows copied from the old app that this pull confirms unchanged are marked as this pull's,
+        // so the gate compares them (a pull that matches the old copy exactly otherwise wrote nothing).
+        $legacy = DB::table('amazon_report_requests')->where('source_system', 'legacy_import')->pluck('id')->flip();
+        $confirms = $requestId !== null && ! isset($legacy[$requestId]);
 
         foreach (collect($rows)->groupBy('generation_date') as $generation => $group) {
             $latest = [];
             foreach (DB::table('amazon_forecast_vintages')->where('generation_date', $generation)->where('selling_program', 'RETAIL')
                 ->whereIn('asin', $group->pluck('asin')->unique()->values()->all())
-                ->orderBy('revision_number')->get(['asin', 'target_week_start', 'revision_number', 'payload_hash']) as $v) {
+                ->orderBy('revision_number')->get(['id', 'asin', 'target_week_start', 'revision_number', 'payload_hash', 'request_id']) as $v) {
                 $latest[$v->asin.'|'.substr((string) $v->target_week_start, 0, 10)] = $v;
             }
 
             $batch = [];
+            $confirmed = [];
             foreach ($group as $r) {
                 $hash = hash('sha256', json_encode([$r['target_week_end'], $r['mean_units'], $r['p70_units'], $r['p80_units'], $r['p90_units']]));
                 $current = $latest[$r['asin'].'|'.$r['target_week_start']] ?? null;
                 if ($current !== null && $current->payload_hash === $hash) {
+                    if ($confirms && $current->request_id !== null && isset($legacy[$current->request_id])) {
+                        $confirmed[] = $current->id;
+                    }
+
                     continue;
                 }
                 $batch[] = [
@@ -119,6 +128,9 @@ class AmazonForecast extends Source
             }
             foreach (array_chunk($batch, 500) as $chunk) {
                 DB::table('amazon_forecast_vintages')->insert($chunk);
+            }
+            foreach (array_chunk($confirmed, 500) as $ids) {
+                DB::table('amazon_forecast_vintages')->whereIn('id', $ids)->update(['request_id' => $requestId]);
             }
             $inserted += count($batch);
         }
