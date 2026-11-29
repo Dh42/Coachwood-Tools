@@ -7,6 +7,63 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-29: Phase 3 batch 1, the PO tools
+
+### What changed
+Plan and record: `docs/phase-3-batch-1-plan.md`.
+- **Ported unchanged:** PO Classification, PO Stats and PO Checker, with their services, parsers, exporters, the Cin7 client, models and tests. The pages are restyled; three subagents ported the views in parallel, one per page.
+- **Data:** the tools read Phase 1's PO lines. `amazon_po_lines_latest` now uses the old app's rule for the latest line. New tables match the old app's: PO imports, lines, forecasts, Cin7 checks, classification, overrides, holidays and warehouses.
+- **Changes from the old app:**
+  - **B.2:** a PO with a review line and no bulk buy is "review", not algorithmic.
+  - **12.5:** PO Stats counts and shows POs with unknown accepted quantities.
+  - **12.5:** a PO Checker SKU card shows the Amazon.ca price drop the PO follows.
+  - **Batch tags (found issue 40):** expired and under-120-day batches are told apart.
+- **Platform fix, found issue 41:** toasts disappeared after 4 ms, because the CSS build minifies `4000ms` to `4s`.
+- **Import and comparison:** `legacy:import-purchase-orders` runs daily at 10:50. `compare:purchase-orders` hashes the copied tables and runs this app's classifier on the old app's own lines.
+- **Cutover group `purchase-orders`.**
+- **`po:classify`:** daily at 11:00. `PlatformImporter::SHIFTED_UNTIL_CUTOVER` pins that time.
+- **Config:** `services.cin7` added.
+- **Test fixes:**
+  - `ToolRegistryTest` used "PO Checker" as its made-up example, which now really exists, so it uses a made-up name.
+  - The PO pull test now moves the clock between its two pulls, since the latest line is now chosen by pull time.
+
+### Test status
+- 1,177 tests pass on SQLite, and Pint is clean.
+- 103 PO, ingestion and import tests pass on local MariaDB.
+- `npm run build` succeeds.
+
+### Verified locally (restored copy, counts only)
+- **Import:** 7 s, 83 MB. Every table matches.
+- **`compare:purchase-orders`:** all 20,289 classified lines match the old app's (36 s, 173 MB under 256M).
+- **`po:classify`:** 3,737 bulk buy, 15,927 algorithmic and 625 review lines, the same as the old app. At PO level, 259 POs are now "review" instead of algorithmic (B.2).
+- **Pages:** all three render on the restored data with no sideways scroll at 1440 px or 390 px. The PO Stats province tiles now abbreviate large totals.
+- **PO Checker:** its port agent drove the batched check, re-check, autosave and supply cap in headless Chrome against a stub server.
+
+### Assumed
+- The server `.env` has `CIN7_API_KEY` and `CIN7_BRANCH_ID` (in `docs/server.env.example`). Not checked.
+
+### Next step
+After the deploy, Lesley runs:
+- `legacy:import-purchase-orders`
+- `po:classify`
+- `compare:purchase-orders`
+
+If everything matches, Lesley checks the three pages, then runs `cutover:move purchase-orders`. The old app's `po:snapshot` and `po:classify` stay on.
+
+## 2026-11-29: Phase 1 data matches the old app
+
+### Verified live (Lesley's server run, counts only)
+- **`amazon:reprocess data-kiosk-daily`:** re-read all 23 saved documents with the fixed parser. Every period is complete.
+- **`compare:amazon-data`:**
+  - `sales_weekly`: 753 of 753 rows within 0.5%, largest gap 0.00%. **Pass.**
+  - `forecast`: 13,008 of 13,008 rows match. **Pass.**
+  - The 138 old-only rows are all zeros: ASINs with no activity that week.
+- **Still waiting for their first scheduled pulls:** weekly costs, traffic and Subscribe & Save (Monday) and purchase orders (daily, 10:40 UTC).
+
+### Next step
+- The gate runs by itself: `compare:amazon-data --record` daily at 14:00 UTC. Data Reliability counts the days, and the gate needs 14 in a row for every feed with data.
+- Lesley checks Data Reliability after Monday's pulls. The weekly feeds and POs should show green there.
+
 ## 2026-11-29: products moved; the second form of "nothing shipped"
 
 ### Verified live (Lesley's server run)

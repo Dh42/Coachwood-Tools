@@ -8,6 +8,9 @@ use App\Http\Controllers\Tools\FeedbackController;
 use App\Http\Controllers\Tools\ImageManagerController;
 use App\Http\Controllers\Tools\Listings\SellerListingController;
 use App\Http\Controllers\Tools\Listings\VendorListingController;
+use App\Http\Controllers\Tools\PoCheckerController;
+use App\Http\Controllers\Tools\PoClassificationController;
+use App\Http\Controllers\Tools\PoStatsController;
 use App\Http\Controllers\Tools\PriceMonitor\AlertSettingsController as PriceMonitorAlertSettingsController;
 use App\Http\Controllers\Tools\PriceMonitor\DashboardController as PriceMonitorDashboardController;
 use App\Http\Controllers\Tools\PriceMonitor\PriceEventController;
@@ -200,4 +203,36 @@ Route::middleware(['auth', 'permission:tool.products'])
         Route::get('/{product}/edit', [ProductController::class, 'edit'])->name('edit');
         Route::put('/{product}', [ProductController::class, 'update'])->name('update');
         Route::patch('/{product}/toggle-active', [ProductController::class, 'toggleActive'])->name('toggle-active');
+    });
+
+// Phase 3, batch 1: the PO tools, ported (docs/phase-3-batch-1-plan.md).
+Route::middleware(['auth', 'permission:tool.po-checker'])
+    ->prefix('tools/po-checker')
+    ->name('tools.po-checker.')
+    ->group(function () {
+        Route::get('/', [PoCheckerController::class, 'index'])->name('index');
+        Route::post('/upload', [PoCheckerController::class, 'upload'])->name('upload');
+        Route::post('/check-batch', [PoCheckerController::class, 'checkBatch'])->name('check-batch');
+        Route::post('/refresh-sku', [PoCheckerController::class, 'refreshSku'])->name('refresh-sku');
+        Route::post('/save', [PoCheckerController::class, 'saveChanges'])->name('save');
+        Route::get('/forecast-template', [PoCheckerController::class, 'downloadForecastTemplate'])->name('forecast-template');
+        Route::get('/{import}/export/accepted-xls', [PoCheckerController::class, 'exportAcceptedXls'])->name('export.accepted-xls');
+        Route::get('/{import}/export/cin7-csv', [PoCheckerController::class, 'exportCin7Csv'])->name('export.cin7-csv');
+        Route::get('/{import}/export/updated-forecast', [PoCheckerController::class, 'exportUpdatedForecast'])->name('export.updated-forecast');
+    });
+
+Route::middleware(['auth', 'permission:tool.po-stats'])
+    ->prefix('tools/po-stats')
+    ->name('tools.po-stats.')
+    ->group(function () {
+        Route::get('/', [PoStatsController::class, 'index'])->name('index');
+        Route::get('/export-csv', [PoStatsController::class, 'exportCsv'])->name('export-csv');
+    });
+
+Route::middleware(['auth', 'permission:tool.po-classification'])
+    ->prefix('tools/po-classification')
+    ->name('tools.po-classification.')
+    ->group(function () {
+        Route::get('/', [PoClassificationController::class, 'index'])->name('index');
+        Route::post('/override', [PoClassificationController::class, 'setOverride'])->name('override');
     });

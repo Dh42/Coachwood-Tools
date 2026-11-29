@@ -69,6 +69,12 @@ return [
         'key_file' => env('GOOGLE_TEAM_APP_STATS_KEY_FILE'),
     ],
 
+    // Cin7 Omni: PO Checker reads stock (batches, expiry) live, by design (spec 6, layer 6). Reads only.
+    'cin7' => [
+        'api_key' => env('CIN7_API_KEY'),
+        'branch_id' => env('CIN7_BRANCH_ID'),
+    ],
+
     'sp_api' => [
         'base_url' => env('SP_API_BASE_URL', 'https://sellingpartnerapi-na.amazon.com'),
         'client_id' => env('SP_API_CLIENT_ID'),

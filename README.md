@@ -414,6 +414,16 @@ The Vendor Central (.ca) product list. Lesley decided on 2026-11-29 that product
 
 The old app's Amazon tools keep their own product list until Phase 3, so a change to cost or COGS they need must be made there too.
 
+### PO Checker, PO Stats and PO Classification (`/tools/po-checker`, `/tools/po-stats`, `/tools/po-classification`)
+
+Phase 3, batch 1 (`docs/phase-3-batch-1-plan.md`): the old app's PO tools, ported with their tests. They read Phase 1's PO lines (`amazon_po_lines_latest`, with the old app's rule for the latest line).
+- **PO Classification:** `po:classify` runs daily at 11:00 UTC, after the PO pull. It classifies each line as bulk buy, algorithmic or review queue, with the old rules unchanged. A PO is "review" when a line is in the review queue and none is a bulk buy (B.2). Overrides are set on the page.
+- **PO Stats:** volume, acceptance and lost revenue for any date range, counting only POs whose accepted quantities are known. The rest are counted and shown as unknown.
+- **PO Checker:**
+  - **Stock check:** upload a POItemExport, then check every SKU against Cin7 stock live: FEFO batches, 120-day minimum expiry, caddies (A.2). Needs `CIN7_API_KEY` and `CIN7_BRANCH_ID`.
+  - **Exports:** the accepted file for Amazon, the Cin7 CSV and the updated forecast file. Nothing is sent anywhere.
+  - **Price drops:** each SKU card shows the Amazon.ca price drop the PO follows, if any.
+
 ### Shared product lists
 
 `products` (Vendor Central, .ca), its product groups, case packs and catalog attributes, and `sc_products` (Seller Central, US) are copies of the old app's tables. `legacy:import-products` mirrors them, IDs included, and runs daily at 00:30 UTC as the "Products Sync From Old App" task.
@@ -612,6 +622,23 @@ $PHP compare:price-monitor
 ```bash
 $PHP legacy:import-amazon-data
 $PHP compare:amazon-data            # --weeks=8 by default
+```
+
+### `legacy:import-purchase-orders` and `compare:purchase-orders` (Phase 3, batch 1)
+
+- **Import:** copies the PO tools' own tables from the old app, IDs preserved:
+  - uploaded PO and forecast files and their lines
+  - Cin7 checks
+  - classification parameters, overrides, holidays and warehouses
+
+  It runs daily at 10:50 UTC until the `purchase-orders` group moves, then refuses. Classifications aren't copied: `po:classify` computes them here.
+- **Compare:** hashes every copied table. It also runs this app's classifier on the old app's own latest PO lines and checks the result line by line against the old app's stored classification. It prints counts and hashes only.
+- **Local check:** the import took 7 s and 83 MB. The comparison took 36 s and 173 MB under 256M, and all 20,289 classified lines matched.
+
+```bash
+$PHP legacy:import-purchase-orders
+$PHP compare:purchase-orders
+$PHP cutover:move purchase-orders   # leave the old app's po:snapshot and po:classify on (its PO Forecasting needs them)
 ```
 
 ## Moving tools from the old app

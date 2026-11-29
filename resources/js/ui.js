@@ -36,7 +36,7 @@ export function toast(message, tone = 'info') {
     el.append(svg, text);
     region.appendChild(el);
 
-    const duration = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--duration-toast'), 10) || 4000;
+    const duration = cssDurationMs(getComputedStyle(document.documentElement).getPropertyValue('--duration-toast'), 4000);
     setTimeout(() => el.remove(), duration);
 }
 
@@ -73,4 +73,20 @@ export function initUi() {
         toast(template.content.textContent.trim(), template.dataset.toast);
         template.remove();
     });
+}
+
+/**
+ * A CSS time ("4000ms", "4s", "0.5s") in milliseconds. The CSS build
+ * minifies 4000ms to 4s, so reading it with parseInt gave 4 ms and every
+ * toast vanished at once (found issue 41).
+ */
+export function cssDurationMs(value, fallback) {
+    const match = String(value ?? '').trim().match(/^(-?[\d.]+)(ms|s)?$/i);
+    if (!match) {
+        return fallback;
+    }
+    const n = parseFloat(match[1]);
+    const ms = (match[2] ?? 'ms').toLowerCase() === 's' ? n * 1000 : n;
+
+    return Number.isFinite(ms) && ms > 0 ? ms : fallback;
 }

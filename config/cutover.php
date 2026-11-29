@@ -105,6 +105,20 @@ return [
                 'Tell anyone who edits products to stop using the old app\'s Price Monitor > Manage Products page: its changes no longer reach this app.',
             ],
         ],
+        // Phase 3, batch 1. The old app keeps po:snapshot and po:classify on:
+        // its PO Forecasting (batch 4) still reads them.
+        'purchase-orders' => [
+            'label' => 'PO Checker, PO Stats and PO Classification',
+            'tools' => ['po-checker', 'po-stats', 'po-classification'],
+            'imports' => ['legacy:import-purchase-orders'],
+            'compares' => ['compare:purchase-orders'],
+            'task_prefixes' => ['legacy:import-purchase-orders'],
+            'after_move' => [
+                'In the old app, leave po:snapshot and po:classify switched on: its PO Forecasting still reads them until batch 4.',
+                'Overrides set here no longer reach the old app\'s PO Forecasting. Set any that matter to it in both apps until batch 4.',
+                'Check that CIN7_API_KEY and CIN7_BRANCH_ID are in this app\'s .env, then check one PO in PO Checker.',
+            ],
+        ],
         // Phase 2. Moves at the end of Phase 3, when the old tools that read
         // price_checks have been rebuilt (decision 2026-11-29). Until then the
         // old app scans Amazon.ca and legacy:import-price-monitor copies it hourly.

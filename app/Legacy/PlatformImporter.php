@@ -375,9 +375,13 @@ final class PlatformImporter
      * Command => the schedule it keeps here until cutover, whatever the old
      * app's. Both apps share one SP-API rate limit, so this app's listings
      * audit runs after the old app's 08:00 run (decision 2026-12-06). At
-     * cutover it goes back to 08:00.
+     * cutover it goes back to 08:00. po:classify follows this app's own PO pull.
      */
-    public const SHIFTED_UNTIL_CUTOVER = ['listings:audit-run' => '30 8 * * *'];
+    public const SHIFTED_UNTIL_CUTOVER = [
+        'listings:audit-run' => '30 8 * * *',
+        // Runs after this app's PO pull (10:40), not the old app's po:snapshot (06:00). Phase 3 batch 1.
+        'po:classify' => '0 11 * * *',
+    ];
 
     private function importScheduledTasks(): void
     {

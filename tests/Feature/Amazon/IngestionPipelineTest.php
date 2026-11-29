@@ -276,6 +276,8 @@ class IngestionPipelineTest extends TestCase
         $this->amazon->push(FetchResult::ok(json_encode(['orders' => [$order('New')]])), FetchResult::ok(json_encode(['orders' => [$order('Acknowledged')]])));
 
         $this->artisan('amazon:ingest', ['source' => 'purchase-orders'])->assertSuccessful();
+        // The latest line is the latest pull (the old app's rule), and real pulls are a day apart.
+        Carbon::setTestNow('2026-11-20 12:05:00');
         $this->artisan('amazon:ingest', ['source' => 'purchase-orders'])->assertSuccessful();
 
         $this->assertSame(['2026-11-06T00:00:00Z', '2026-11-21T00:00:00Z', ['New', 'Acknowledged', 'Closed']], [
