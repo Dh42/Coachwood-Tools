@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Scheduling\FailureAlert;
 use Carbon\Carbon;
 use Cron\CronExpression;
+use ErrorException;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -89,7 +90,16 @@ class ScheduledTask extends Model
             return;
         }
 
-        File::ensureDirectoryExists(storage_path('app/schedule-output'));
+        // Found issue 37: another process may make the folder between the
+        // check and the mkdir(). That's fine; only a folder still missing is not.
+        $outputDir = storage_path('app/schedule-output');
+        try {
+            File::ensureDirectoryExists($outputDir);
+        } catch (ErrorException $e) {
+            if (! File::isDirectory($outputDir)) {
+                throw $e;
+            }
+        }
 
         foreach ($tasks as $task) {
             $outputPath = storage_path('app/schedule-output/'.$task->id.'-'.Str::uuid().'.log');

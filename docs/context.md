@@ -33,7 +33,9 @@ Labels follow the old practice:
 - **README:** the Shopify webhook commands (previous entry), and the capture command.
 
 ### Test status
-891 pass on SQLite (parallel), and Pint is clean. Not run on MariaDB, since nothing here touches a query that differs.
+892 pass on SQLite (parallel), and Pint is clean. Not run on MariaDB, since nothing here touches a query that differs.
+
+**CI failure on commit `5585cbd` (found issue 37).** `ScheduledTaskRegistrationTest` failed with "mkdir(): File exists". Two parallel test processes both found no schedule output folder, and the second `mkdir()` failed. It is a race in ported platform code, not in this step's changes. It depends on timing, which is why it hadn't shown up before (assumed). The fix lets a folder made meanwhile by another process through. A test that failed first is in `ScheduledTaskRegistrationTest`. In production it could only happen when two `schedule:run` processes started together before the folder existed.
 
 ### Verified, from docs, assumed
 - **Assumed:**

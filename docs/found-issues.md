@@ -61,6 +61,7 @@ Status values:
 | 23 | Walmart US Auditor | The audit takes 10 to 20 minutes and runs at 06:00 UTC, so other tasks due at 06:00 wait behind it | `walmart-us:listing-audit` schedule | fixed in step 5, in the scheduler: tasks due in the same minute run shortest first, by their last finished run |
 | 32 | Team Sponsorship | A timeout reaching Shopify fails the whole page (500), and a timeout reaching the BioSteel Teams API fails the search: only API errors (`RuntimeException`) are caught, not `ConnectionException`. A blank Shopify store makes a malformed URL, which fails the page too | `TeamSponsorshipController@index`, `@search`, `ShopifyClient` | fixed in step 10: the stock card shows "Couldn't reach Shopify" or "isn't configured", and the search shows "Couldn't reach the BioSteel Teams API". Test: `TeamSponsorshipFixesTest` |
 | 30 | Platform | The activity log is configured to keep 365 days, but `activitylog:clean` is never scheduled, so nothing is ever deleted. No row is older than 365 days yet (the oldest is from August 2026) | `config/activitylog.php`, scheduled tasks | fixed in 3h: `activitylog:clean --force` is registered daily at 03:15 UTC |
+| 37 | Platform | Two processes registering the schedule at once (two `schedule:run`, or parallel tests) could both find no `storage/app/schedule-output` folder, and the second `mkdir()` failed with "File exists". Seen in CI on 2026-11-29 | `ScheduledTask::registerAllOnto` | fixed 2026-11-29: a folder made meanwhile by another process is fine. Test: `ScheduledTaskRegistrationTest` |
 
 ## Documentation only
 
