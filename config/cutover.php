@@ -114,6 +114,7 @@ return [
             'compares' => ['compare:purchase-orders'],
             'task_prefixes' => ['legacy:import-purchase-orders'],
             'after_move' => [
+                'In Admin > Scheduler here, switch off legacy:import-purchase-orders: it refuses after the move, so each run would fail and email admins.',
                 'In the old app, leave po:snapshot and po:classify switched on: its PO Forecasting still reads them until batch 4.',
                 'Overrides set here no longer reach the old app\'s PO Forecasting. Set any that matter to it in both apps until batch 4.',
                 'Check that CIN7_API_KEY and CIN7_BRANCH_ID are in this app\'s .env, then check one PO in PO Checker.',

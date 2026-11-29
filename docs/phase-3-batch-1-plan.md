@@ -1,6 +1,6 @@
 # Phase 3, batch 1: the PO tools
 
-Status: **built in one pass, 2026-11-29** (Lesley: "lets start with batch 1"). Phase 3 is built in four batches: PO tools, margin, sales views, forecast. Each batch moves from the old app when it's done.
+Status: **built in one pass and moved, 2026-11-29** (Lesley: "lets start with batch 1"). Phase 3 is built in four batches: PO tools, margin, sales views, forecast. Each batch moves from the old app when it's done.
 
 ## What is built
 
@@ -33,9 +33,9 @@ Status: **built in one pass, 2026-11-29** (Lesley: "lets start with batch 1"). P
 - **`compare:purchase-orders`:** everything matches, including all 20,289 classified lines. It took 36 s with a peak of 173 MB under the 256M limit.
 - **`po:classify`:** gives 3,737 bulk buy, 15,927 algorithmic and 625 review lines, the same as the old app. At PO level, 259 POs are now "review" that the old app counted as algorithmic (B.2).
 
-## Deferred
+## Not doing
 
-- **PO Checker's over-forecast warning:** still reads the forecast file uploaded with the PO. Spec 12.5 wants it to read the stored forecast, which batch 4 builds.
+- **Over-forecast check from a stored forecast** (spec 12.5): dropped by Lesley on 2026-11-29. PO Checker keeps using the forecast file uploaded with each PO.
 
 ## Needs from Lesley
 

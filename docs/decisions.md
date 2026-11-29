@@ -2,6 +2,15 @@
 
 Each entry records a decision that replaces or adds to a default in `docs/build-spec.md`. Where this file and the spec differ, this file wins. Newest first.
 
+## 2026-11-29: PO Checker keeps the uploaded forecast
+
+Decided by Lesley: "That was never asked for, that is not how our team works."
+
+| Topic | Decision | Replaces |
+| --- | --- | --- |
+| PO Checker's over-forecast check | Stays on the forecast file uploaded with each PO, as the team works today. It will not switch to a stored forecast, in batch 4 or later | Spec 12.5: "reads the stored forecast, so no spreadsheet upload is needed" |
+| Spec items that change how the team works | Asked about before they go into a plan, not carried over from the spec by default | |
+
 ## 2026-11-29: Phase 1 built in one pass
 
 Lesley: "lets go ahead with finishing phase 1", while Phase 2's two weeks of shadow alerts run. Built in one pass under the 2026-11-29 way of working. The defaults are in `docs/phase-1-plan.md` section 4, and the questions are in section 6.

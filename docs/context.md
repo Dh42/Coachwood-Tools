@@ -7,6 +7,20 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-29: PO tools moved; stored-forecast change dropped
+
+### Verified live (Lesley's server run)
+- **Before the move:** `legacy:import-purchase-orders` copied 8 tables. `po:classify` gave 3,737 bulk buy, 15,927 algorithmic and 625 review lines. `compare:purchase-orders` matched on every table and on all 20,289 classified lines.
+- **The move:** `cutover:move purchase-orders` ran, and its final import and comparison matched again. The PO tools now run here.
+
+### What changed
+- **Dropped:** Lesley turned down the spec 12.5 plan to switch PO Checker's over-forecast check to a stored forecast: "That was never asked for, that is not how our team works." PO Checker keeps the uploaded forecast file. This is recorded in decisions, along with the rule to ask before planning spec items that change how the team works.
+- **Cutover note added:** switch off `legacy:import-purchase-orders` here after the move. It refuses once the group has moved, so each run would fail and email admins.
+
+### Next step
+- Lesley switches off `legacy:import-purchase-orders` in Admin > Scheduler here.
+- Lesley checks one PO in PO Checker, which needs the Cin7 keys in `.env`.
+
 ## 2026-11-29: Phase 3 batch 1, the PO tools
 
 ### What changed
