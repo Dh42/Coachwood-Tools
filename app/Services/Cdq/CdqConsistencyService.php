@@ -69,6 +69,9 @@ class CdqConsistencyService
 
     private bool $lastChecked = false;
 
+    /** Why the last evaluate() didn't check the listing, in words; null when it did. */
+    public ?string $lastFailure = null;
+
     /**
      * Whether the last evaluate() really checked the listing. False when
      * Anthropic couldn't be asked (no key), failed, or answered in a shape
@@ -98,6 +101,7 @@ class CdqConsistencyService
         }
 
         $this->lastChecked = false;
+        $this->lastFailure = null;
 
         if (in_array($score->grade, ['U', 'D'], true)) {
             return $score;
@@ -169,16 +173,23 @@ class CdqConsistencyService
             return $this->extractConflicts($cached->response_json, $snapshot);
         }
 
-        $response = $this->callAnthropic($this->buildInput($snapshot));
+        $client = new AnthropicClient($this->model);
+        $response = $client->sendMessage(self::SYSTEM_PROMPT, json_encode($this->buildInput($snapshot)), self::MAX_TOKENS);
         if ($response === null) {
-            Log::warning('CDQ consistency pass: Anthropic call failed', ['snapshot_id' => $snapshot->id]);
+            $this->lastFailure = 'Anthropic request failed: '.($client->lastError ?? 'unknown error');
+            Log::warning('CDQ consistency pass: Anthropic call failed', ['snapshot_id' => $snapshot->id, 'error' => $client->lastError]);
 
             return null;
         }
 
         $parsed = $this->parseResponse($response);
         if ($parsed === null) {
-            Log::warning('CDQ consistency pass: malformed response, not checked', ['snapshot_id' => $snapshot->id]);
+            // Found issue 42: this was silent, and every live answer landed here.
+            $this->lastFailure = sprintf('reply was not the expected JSON (stop reason: %s)', $response['stop_reason'] ?? 'unknown');
+            Log::warning('CDQ consistency pass: malformed response, not checked', [
+                'snapshot_id' => $snapshot->id, 'stop_reason' => $response['stop_reason'] ?? null,
+                'length' => strlen((string) AnthropicClient::extractText($response)),
+            ]);
 
             return null;
         }
@@ -281,11 +292,6 @@ class CdqConsistencyService
         return [array_keys($differing), $titles];
     }
 
-    private function callAnthropic(array $payload): ?array
-    {
-        return (new AnthropicClient($this->model))->sendMessage(self::SYSTEM_PROMPT, json_encode($payload), self::MAX_TOKENS);
-    }
-
     /** Validates the Anthropic response envelope and the JSON contract it should contain, returning null on any malformed shape. */
     private function parseResponse(array $anthropicResponse): ?array
     {
@@ -294,11 +300,33 @@ class CdqConsistencyService
             return null;
         }
 
-        $decoded = json_decode(trim($text), true);
+        $decoded = self::decodeJsonObject($text);
         if (! is_array($decoded) || ! isset($decoded['conflicts']) || ! is_array($decoded['conflicts'])) {
             return null;
         }
 
         return $decoded;
+    }
+
+    /**
+     * The JSON object in a model's reply. The prompt asks for bare JSON, but
+     * models still wrap it in a ```json block or add a sentence around it
+     * (found issue 42), so take the outermost {...} when the whole text isn't JSON.
+     */
+    public static function decodeJsonObject(string $text): ?array
+    {
+        $text = trim($text);
+        $decoded = json_decode($text, true);
+        if (is_array($decoded)) {
+            return $decoded;
+        }
+        $start = strpos($text, '{');
+        $end = strrpos($text, '}');
+        if ($start === false || $end === false || $end <= $start) {
+            return null;
+        }
+        $decoded = json_decode(substr($text, $start, $end - $start + 1), true);
+
+        return is_array($decoded) ? $decoded : null;
     }
 }

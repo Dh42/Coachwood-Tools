@@ -42,6 +42,7 @@ class CdqConsistencyCommand extends Command
         $evaluated = 0;
         $skipped = 0;
         $notChecked = 0;
+        $reasons = [];
         $failed = [];
 
         foreach ($snapshots as $snapshot) {
@@ -52,6 +53,9 @@ class CdqConsistencyCommand extends Command
                     $service->lastEvaluationWasChecked() => $evaluated++,
                     default => $notChecked++,
                 };
+                if ($service->lastFailure !== null) {
+                    $reasons[$service->lastFailure] = ($reasons[$service->lastFailure] ?? 0) + 1;
+                }
             } catch (\RuntimeException $e) {
                 $failed[] = "{$snapshot->asin}: {$e->getMessage()}";
             }
@@ -60,7 +64,10 @@ class CdqConsistencyCommand extends Command
         $this->info("Evaluated {$evaluated} snapshot(s), {$skipped} skipped (already Grade U/D — CONSIST doesn't apply).");
         if ($notChecked > 0) {
             // Found issue 13: this used to pass silently with full credit.
-            $this->error("{$notChecked} listing(s) not checked: Anthropic didn't give a usable answer (is ANTHROPIC_API_KEY set?). Their consistency score stays provisional and shows as \"Not checked\".");
+            $this->error("{$notChecked} listing(s) not checked: Anthropic didn't give a usable answer. Their consistency score stays provisional and shows as \"Not checked\".");
+            foreach ($reasons as $reason => $n) {
+                $this->line("  {$n}: {$reason}");
+            }
         }
         if ($failed) {
             $this->warn('Failed: '.implode('; ', $failed));

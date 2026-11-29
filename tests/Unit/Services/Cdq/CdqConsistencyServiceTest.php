@@ -107,6 +107,34 @@ class CdqConsistencyServiceTest extends TestCase
         $this->assertDatabaseMissing('cdq_defect', ['snapshot_id' => $snapshot->id, 'dimension' => 'CONSIST']);
     }
 
+    public function test_json_wrapped_in_a_code_block_or_a_sentence_is_still_read(): void
+    {
+        // Found issue 42: the first live run (2026-11-29) left all 109 listings unchecked with
+        // nothing in the log; a reply that isn't bare JSON was thrown away.
+        $json = json_encode(['conflicts' => [['check_code' => 'CONSIST_TITLE_VS_ATTR', 'fields' => ['item_name'], 'claim_a' => 'x', 'claim_b' => 'y', 'confidence' => 0.9]]]);
+        foreach (["```json\n{$json}\n```", "Here is the result:\n{$json}"] as $i => $text) {
+            Http::fake(['api.anthropic.test/*' => Http::response(['content' => [['type' => 'text', 'text' => $text]], 'stop_reason' => 'end_turn'])]);
+            $snapshot = $this->snapshotWithScore(['content_hash' => str_repeat((string) $i, 64)]);
+            $service = new CdqConsistencyService($this->version());
+
+            $score = $service->evaluate($snapshot);
+
+            $this->assertTrue($service->lastEvaluationWasChecked(), $text);
+            $this->assertEquals(6.0, (float) $score->consist_score, $text);
+        }
+    }
+
+    public function test_an_unreadable_reply_says_why(): void
+    {
+        Http::fake(['api.anthropic.test/*' => Http::response(['content' => [['type' => 'text', 'text' => '{"conflicts": [{"check_code": "CONS']], 'stop_reason' => 'max_tokens'])]);
+        $service = new CdqConsistencyService($this->version());
+
+        $service->evaluate($this->snapshotWithScore());
+
+        $this->assertFalse($service->lastEvaluationWasChecked());
+        $this->assertSame('reply was not the expected JSON (stop reason: max_tokens)', $service->lastFailure);
+    }
+
     public function test_a_malformed_response_yields_full_credit_not_a_deduction(): void
     {
         Http::fake(['api.anthropic.test/*' => Http::response(['content' => [['type' => 'text', 'text' => 'not json at all']]])]);
