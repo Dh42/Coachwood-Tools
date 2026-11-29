@@ -13,6 +13,30 @@ return [
     // A finished scan's queue rows are only needed while it runs.
     'scan_queue_retention_days' => 14,
 
+    // Scan tiers (spec 10.3; decision 2026-11-29, answer 8) [A].
+    'tier_a_size' => (int) env('PRICING_TIER_A_SIZE', 30),
+    'tier_a_province' => 'ON',
+    'daily_page_ceiling' => (int) env('PRICING_DAILY_PAGE_CEILING', 800),
+    'revenue_ranking_days' => 90,
+
+    // Offers (step 5): getItemOffers, 0.5 requests a second [D].
+    'offers_pause_ms' => 2100,
+
+    // Amazon.ca's own seller ID in the offers API. Verified 2026-11-29: on 13
+    // saved listings, the offer with this ID was the buy-box winner exactly
+    // where the page said "Amazon.ca".
+    'amazon_seller_id' => 'A3DWYIK6Y9EEQB',
+
+    // Who gets the new price alerts (step 7), comma-separated. Empty: every
+    // active admin. Shadow alerts until the pricing group moves.
+    'alerts_to' => env('PRICING_ALERTS_TO', ''),
+
+    // Parser health (spec 10.1): a scan with more than this share of pages
+    // unreadable or without an offer is suspect, and admins are emailed [A].
+    'parser_health_max_pct' => 30,
+
+    'offer_retention_days' => (int) env('PRICING_OFFER_RETENTION_DAYS', 1095),
+
     // Products are edited in the old app until Phase 1 (decision 2026-11-25).
     'old_products_url' => env('PRICING_OLD_PRODUCTS_URL', 'https://tools.biosteel.com/tools/price-monitor/products'),
 

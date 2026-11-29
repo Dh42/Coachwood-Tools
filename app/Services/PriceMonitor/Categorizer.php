@@ -67,6 +67,7 @@ final class Categorizer
             $asin = $row->asin;
             if (! isset($products[$asin])) {
                 $products[$asin] = [
+                    'id' => (int) $row->product_id, // Phase 2: for the link to the product's timeline
                     'asin' => $asin,
                     'sku' => $row->sku,
                     'title' => $row->title,

@@ -13,6 +13,7 @@ use App\Services\PriceMonitor\CheckEvaluator;
 use App\Services\PriceMonitor\DemoProvider;
 use App\Services\PriceMonitor\PriceProvider;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -49,7 +50,7 @@ class PriceMonitorScanCommand extends Command
         $startedAt = time();
         $today = today()->toDateString();
 
-        $run = ScanRun::where('source', 'new_app')->whereNull('tier')->where('run_date', $today)->first();
+        $run = $this->existingRun($today);
 
         if ($run && $run->status === 'complete') {
             $this->info("Run for {$today} is already complete ({$run->done_items}/{$run->total_items} items). Nothing to do.");
@@ -58,8 +59,8 @@ class PriceMonitorScanCommand extends Command
         }
 
         if (! $run) {
-            $productIds = Product::active()->pluck('id');
-            $provinceCodes = Province::pluck('code');
+            $productIds = $this->productIds();
+            $provinceCodes = $this->provinceCodes();
 
             if ($productIds->isEmpty() || $provinceCodes->isEmpty()) {
                 $this->warn('No active products or no provinces configured — nothing to scan.');
@@ -73,6 +74,7 @@ class PriceMonitorScanCommand extends Command
                 $run = ScanRun::create([
                     'run_date' => $today,
                     'source' => 'new_app',
+                    'tier' => $this->tier(),
                     'status' => 'in_progress',
                     'total_items' => $totalItems,
                     'started_at' => now(),
@@ -119,13 +121,19 @@ class PriceMonitorScanCommand extends Command
         $consecutiveBlocked = 0;
         $stopReason = null;
         $doneThisRun = 0;
+        $budget = $this->pageBudget();
+        $queuedProvinces = ScanQueueItem::where('scan_run_id', $run->id)->distinct()->pluck('province_code')->all();
 
-        foreach (Province::all() as $province) {
+        foreach (Province::whereIn('code', $queuedProvinces)->get() as $province) {
             $cookie = $this->getProvinceCookie($provider, $province);
 
             while (true) {
                 if (time() - $startedAt > config('price_monitor.max_runtime_seconds')) {
                     $stopReason = 'time budget reached';
+                    break 2;
+                }
+                if ($budget !== null && $doneThisRun >= $budget) {
+                    $stopReason = 'daily page ceiling reached';
                     break 2;
                 }
 
@@ -134,7 +142,7 @@ class PriceMonitorScanCommand extends Command
                     ->where('province_code', $province->code)
                     ->where('status', 'pending')
                     ->orderBy('id')
-                    ->limit(config('price_monitor.scrape_concurrency'))
+                    ->limit($budget === null ? config('price_monitor.scrape_concurrency') : min(config('price_monitor.scrape_concurrency'), $budget - $doneThisRun))
                     ->with('product')
                     ->get();
 
@@ -186,13 +194,59 @@ class PriceMonitorScanCommand extends Command
         if ($remaining === 0) {
             $run->update(['status' => 'complete', 'completed_at' => now(), 'note' => null]);
             $this->info("Run #{$run->id} complete. Scraped {$doneThisRun} items this invocation.");
+            $this->afterComplete($run);
         } else {
             $status = ($stopReason !== null && str_starts_with($stopReason, 'suspected ban')) ? 'throttled' : 'in_progress';
             $run->update(['status' => $status, 'note' => $stopReason ?? 'queue not yet drained']);
             $this->info("Run #{$run->id} paused ({$status}): ".($stopReason ?? 'queue not yet drained')
                 .". Scraped {$doneThisRun} items this invocation, {$remaining} remain — next cron tick will resume.");
+
+            return $this->whenThrottled($status);
         }
 
+        return self::SUCCESS;
+    }
+
+    /*
+     * Hooks for pricing:scan's tiers (PricingScanCommand, Phase 2 step 8).
+     * The defaults are the old app's once-a-day scan, unchanged.
+     */
+
+    /** The tier this command scans: null for the old daily scan. */
+    protected function tier(): ?string
+    {
+        return null;
+    }
+
+    /** The run to carry on with, or a complete one meaning "nothing to do"; null starts a new run. */
+    protected function existingRun(string $today): ?ScanRun
+    {
+        return ScanRun::where('source', 'new_app')->whereNull('tier')->where('run_date', $today)->first();
+    }
+
+    /** @return Collection<int, int> */
+    protected function productIds(): Collection
+    {
+        return Product::active()->pluck('id');
+    }
+
+    /** @return Collection<int, string> */
+    protected function provinceCodes(): Collection
+    {
+        return Province::pluck('code');
+    }
+
+    /** Pages this invocation may still load; null for no limit. */
+    protected function pageBudget(): ?int
+    {
+        return null;
+    }
+
+    protected function afterComplete(ScanRun $run): void {}
+
+    /** The old command exits as success when throttled (Appendix B); pricing:scan fails, so the scheduler emails. */
+    protected function whenThrottled(string $status): int
+    {
         return self::SUCCESS;
     }
 

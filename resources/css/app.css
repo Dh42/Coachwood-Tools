@@ -1591,6 +1591,13 @@
         white-space: normal;
     }
 
+    /* Price events: the evidence column wraps instead of widening the table. */
+    td.pe-match {
+        min-width: 14rem;
+        max-width: 20rem;
+        white-space: normal;
+    }
+
     .pm-table td.pm-cell {
         color: var(--tone);
         font-weight: var(--weight-semibold);

@@ -434,6 +434,22 @@ class SpApiClient
     }
 
     /**
+     * Product Pricing getItemOffers on Amazon.ca, with the seller token: every
+     * offer on one listing (Pricing Intelligence, Phase 2 step 5). A read.
+     * Verified live 2026-11-29 on 13 listings: Amazon's own offer is in the
+     * list, and the buy-box winner matches the page's seller.
+     *
+     * @return array{status: int, body: ?array}
+     */
+    public function getItemOffers(string $asin, string $marketplaceId): array
+    {
+        return $this->request('GET', '/products/pricing/v0/items/'.rawurlencode($asin).'/offers', [
+            'MarketplaceId' => $marketplaceId,
+            'ItemCondition' => 'New',
+        ], null, config('services.sp_api.seller_refresh_token'));
+    }
+
+    /**
      * Customer Feedback API — a genuinely different SP-API family again:
      * not Data Kiosk (confirmed live: Amazon.ca isn't in this API's own
      * marketplaceId enum at all, so Data Kiosk's customerSatisfaction

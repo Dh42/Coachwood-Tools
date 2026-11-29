@@ -328,7 +328,25 @@ Rebuilt from the Amazon.ca Price Monitor (Phase 2, `docs/phase-2-plan.md`; decis
 - **Data:** `price_observations` (spec 7.4). Until the end of Phase 3 every row is the old app's scan, copied hourly by `legacy:import-price-monitor` (Imports, below). The pages judge prices exactly as the old app did: each observation keeps the old status as `evaluation`, and `Categorizer` is unchanged.
 - **Scan and alert, both off until the `pricing` group moves:** `price-monitor:scan` (only one app may scan Amazon.ca, and that is the old app until then) and `price-monitor:near-cost-alert` (the old app still sends it). The platform import keeps them off whatever the old app says (`PlatformImporter::DISABLED_UNTIL_CUTOVER`). Alert settings' **Send test** shows what the email would contain.
 - **Scan, once on:** writes observations with the parser's status (`ok`, `no_offer`, `unavailable`, `fetch_failed`, `parse_failed`, `blocked`) and the Phase 2 fields (Subscribe & Save price, availability, deal badge, promotion, coupon). It ignores runs copied from the old app.
-- **Settings:** `config/price_monitor.php` (the scanner's, unchanged) and `config/pricing.php` (retention, the old products page).
+- **Price events** (`/events`, `pricing:events`, hourly at :50): each sustained drop in Amazon.ca's own price, per province and for all provinces.
+  - **Thresholds:** in `price_event_params`, versioned. It opens at 2% below the previous price or the 30-day median, alerts at 8% within a day or 10% below the median, and closes back within 2% of the median or after 60 days.
+  - **Full replay:** `pricing:events --all` replays everything. It sends no email, and is what to run after changing a threshold.
+  - **Product timeline:** `/products/{id}` shows the price per province, with the events shaded.
+- **Offers** (`pricing:offers-scan --tier=A` daily, `--tier=all` Mondays and Thursdays): every offer on each listing from the offers API, stored with seller IDs only. It's read-only, loads no Amazon.ca page, and is on now.
+- **Attribution:** each event lists what it is consistent with:
+  - a deal badge, coupon or promotion on Amazon's page
+  - another seller at or below Amazon's new price in the 48 hours before
+
+  Each is rated strong, moderate or weak. Retailer prices come after Phase 2, and aged inventory after Phase 1.
+- **Alerts (shadow):**
+  - **Change emails:** `pricing:events` emails alert-level all-provinces drops that open, deepen or close, from the last 48 hours only.
+  - **Digest:** `pricing:digest` (07:30 Toronto) sends the open drops and each flagged product's days in its category.
+  - **Recipients:** both go to `PRICING_ALERTS_TO`, or to every active admin if that's empty. Each email says which scan it used and whether that scan was complete.
+- **Tiered scan, off until the move:** `pricing:scan --tier=A` scans the top 30 products by revenue, Ontario only, every 4 hours. `--tier=B` scans everything, daily.
+  - **Ceiling:** the tiers share an 800-page daily ceiling.
+  - **Ranking:** revenue comes from the old app's `amazon_vendor_sales` until Phase 1.
+  - **Failures:** a throttled run fails, so the scheduler emails. A run with more than 30% unreadable or offerless pages is marked suspect, and admins are emailed.
+- **Settings:** `config/price_monitor.php` (the scanner's, unchanged) and `config/pricing.php` (retention, tiers, ceiling, offers, alerts, the old products page).
 
 ### Shared product lists
 

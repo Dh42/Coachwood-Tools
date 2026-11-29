@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * The retention rule for Pricing Intelligence's append-only tables (build
  * spec section 4, rule 2; Phase 2 plan, step 2). It deletes price
- * observations older than pricing.observation_retention_days, and the queue
+ * observations older than pricing.observation_retention_days, offers older
+ * than pricing.offer_retention_days, and the queue
  * rows of scans older than pricing.scan_queue_retention_days.
  *
  * Small batches with a pause between them, for the shared server: each
@@ -38,13 +39,19 @@ class PricingPruneCommand extends Command
             'price_observations',
         );
 
+        $offerDays = max(30, (int) config('pricing.offer_retention_days'));
+        $offers = $this->prune(
+            fn () => DB::table('offer_observations')->where('observed_at', '<', now()->subDays($offerDays)->format('Y-m-d H:i:s'))->orderBy('observed_at'),
+            'offer_observations',
+        );
+
         $queueDays = max(1, (int) config('pricing.scan_queue_retention_days'));
         $queue = $this->prune(
             fn () => DB::table('scan_queue')->whereIn('scan_run_id', DB::table('scan_runs')->select('id')->where('run_date', '<', now()->subDays($queueDays)->toDateString())),
             'scan_queue',
         );
 
-        $this->info("Deleted {$observations} price observation(s) older than {$days} days and {$queue} queue row(s) of scans older than {$queueDays} days.");
+        $this->info("Deleted {$observations} price observation(s) older than {$days} days, {$offers} offer(s) older than {$offerDays} days and {$queue} queue row(s) of scans older than {$queueDays} days.");
 
         return self::SUCCESS;
     }

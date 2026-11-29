@@ -186,7 +186,7 @@ class ImportPriceMonitorTest extends TestCase
         DB::table('scan_runs')->where('id', 8)->update(['run_date' => '2026-11-19']);
 
         $this->artisan('pricing:prune', ['--pause-ms' => 0])
-            ->expectsOutputToContain('Deleted 1 price observation(s) older than 1095 days and 1 queue row(s)')
+            ->expectsOutputToContain('Deleted 1 price observation(s) older than 1095 days, 0 offer(s) older than 1095 days and 1 queue row(s)')
             ->assertSuccessful();
 
         $this->assertNull(DB::table('price_observations')->find(101));

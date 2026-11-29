@@ -2,6 +2,13 @@
 
 Status: **approved by Lesley on 2026-11-29,** with the answers in section 9.
 
+**Changed 2026-11-29 after step 3** (decision "Phase 2 narrowed, and a faster way of working"):
+- Step 5 collects seller IDs only.
+- Step 6 (retailer prices) moves after Phase 2.
+- Steps 4, 5, 7 and 8 were built in one pass.
+
+Gate item 3 ("Retailers") is dropped. Steps 1 to 5, 7 and 8 are built; what remains is the gate (section 7).
+
 Phase 2 replaces the Amazon.ca Price Monitor with Pricing Intelligence (build spec section 10). The old monitor reports each product's state once a day. Pricing Intelligence keeps that view and adds four things:
 - every Amazon price change recorded as an event
 - the other sellers on BioSteel's listings
@@ -221,9 +228,7 @@ From spec section 13, adjusted for the decisions above:
 
 1. **Tests:** the 66 carried-over tests pass, and the parser tests pass on every saved page.
 2. **Replay:** replaying the copied history (2026-08-16 onwards) produces events Lesley reviews as sensible. The review uses a list of events with depth, interval and candidates, and the counts by threshold.
-3. **Retailers:**
-   - **Costco:** the three real Costco items are loaded, with their current prices.
-   - **Shopify:** the BioSteel Shopify variants that are sold on Amazon have verified matches.
+3. ~~**Retailers**~~: after Phase 2 (decision 2026-11-29).
 4. **Shadow alerts:** two weeks of shadow alerts are reviewed, and the thresholds tuned.
 5. **Comparison:** `compare:price-monitor` matches the old app's dashboard figures for the same runs.
 6. **One scraper:** only one app is scraping (section 6).

@@ -42,6 +42,7 @@
     </x-slot:subtitle>
     <x-slot:actions>
         <x-tour-button id="pm-tour-btn" :steps="$tourSteps" />
+        <a class="btn btn-sm" href="{{ route('tools.pricing-intelligence.events.index') }}">{{ __('Price events') }}</a>
         <a class="btn btn-sm" href="{{ route('tools.pricing-intelligence.trends.index') }}">{{ __('Trends') }}</a>
         <a class="btn btn-sm" href="{{ route('tools.pricing-intelligence.alert-settings.index') }}">{{ __('Alert settings') }}</a>
         <a class="btn btn-sm" href="{{ config('pricing.old_products_url') }}" target="_blank" rel="noopener" title="{{ __('Products are edited in the old app until Phase 1') }}">{{ __('Manage products (old app)') }}</a>
@@ -127,7 +128,7 @@
                         <tr class="pm-row {{ $tone ? 'tone-'.$tone : '' }}" data-flagged="{{ $flagged ? 1 : 0 }}" data-cats="{{ implode(' ', $cats) }}" data-asin="{{ $p['asin'] }}" @unless ($flagged) hidden @endunless>
                             <td class="pm-product">
                                 <a href="https://www.amazon.ca/dp/{{ $p['asin'] }}" target="_blank" rel="noopener" title="{{ $p['title'] }}">{{ $p['title'] }}</a>
-                                <div class="muted text-xs mono">{{ $p['asin'] }}{{ $p['sku'] ? ' · '.$p['sku'] : '' }}</div>
+                                <div class="muted text-xs mono">{{ $p['asin'] }}{{ $p['sku'] ? ' · '.$p['sku'] : '' }} · <a href="{{ route('tools.pricing-intelligence.timeline', ['product' => $p['id']]) }}">{{ __('timeline') }}</a></div>
                             </td>
                             <td class="num muted">{{ $p['list'] === null ? '—' : '$'.number_format($p['list'], 2) }}</td>
                             <td class="num muted">{{ $p['cost'] === null ? '—' : '$'.number_format($p['cost'], 2) }}</td>

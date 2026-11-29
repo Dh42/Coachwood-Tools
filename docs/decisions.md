@@ -2,6 +2,16 @@
 
 Each entry records a decision that replaces or adds to a default in `docs/build-spec.md`. Where this file and the spec differ, this file wins. Newest first.
 
+## 2026-11-29: Phase 2 narrowed, and a faster way of working
+
+Decided by Lesley after step 3.
+
+| Topic | Decision | Replaces |
+| --- | --- | --- |
+| Other sellers (step 5) | Collect the seller IDs on each listing from `getItemOffers`, with no names entered by hand. The IDs are stored for reference | Seller names mapped by hand |
+| Retailer prices (step 6) | After Phase 2. Costco, Shopify, manual prices and matching wait. The Phase 2 gate drops "Costco items loaded" and "Shopify matches verified", and attribution uses only what's on Amazon's page and the other sellers | Plan step 6, gate item 3 |
+| How the build runs | The remaining steps are built in one pass with no stop between steps. One context entry per session. One list of server runs and reviews at the end, in order. Questions that have a sensible default use it and are listed at the end, instead of stopping the work | One step at a time, each checked on the server before the next |
+
 ## 2026-11-29: Phase 2 plan approved
 
 Decided by Lesley, answering section 9 of `docs/phase-2-plan.md`. Recorded under its real date; the entries below dated December were written 27–28 November.

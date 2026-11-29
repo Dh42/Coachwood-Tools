@@ -8,6 +8,7 @@ use App\Http\Controllers\Tools\Listings\SellerListingController;
 use App\Http\Controllers\Tools\Listings\VendorListingController;
 use App\Http\Controllers\Tools\PriceMonitor\AlertSettingsController as PriceMonitorAlertSettingsController;
 use App\Http\Controllers\Tools\PriceMonitor\DashboardController as PriceMonitorDashboardController;
+use App\Http\Controllers\Tools\PriceMonitor\PriceEventController;
 use App\Http\Controllers\Tools\PriceMonitor\TrendController as PriceMonitorTrendController;
 use App\Http\Controllers\Tools\StockoutController;
 use App\Http\Controllers\Tools\TeamAppStatsController;
@@ -82,6 +83,9 @@ Route::middleware(['auth', 'permission:tool.pricing-intelligence'])
     ->group(function () {
         Route::get('/', [PriceMonitorDashboardController::class, 'index'])->name('index');
         Route::get('/export', [PriceMonitorDashboardController::class, 'export'])->name('export');
+
+        Route::get('/events', [PriceEventController::class, 'index'])->name('events.index');
+        Route::get('/products/{product}', [PriceEventController::class, 'timeline'])->name('timeline');
 
         Route::get('/trends', [PriceMonitorTrendController::class, 'index'])->name('trends.index');
         Route::get('/trends/drilldown', [PriceMonitorTrendController::class, 'drilldown'])->name('trends.drilldown');

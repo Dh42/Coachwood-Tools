@@ -7,6 +7,65 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-29: Phase 2 steps 4, 5, 7 and 8 in one pass
+
+Lesley found the step-by-step flow too slow ("the most inefficient build I have ever worked on"). Decided (`docs/decisions.md`):
+- step 5 collects seller IDs only
+- step 6 moves after Phase 2
+- the rest is built in one pass, with one list of server runs at the end
+
+### What changed
+- **Migrations:**
+  - `2026_12_09_000004` adds `price_event_params` (the plan's thresholds, versioned), `price_events`, `price_event_progress` and `offer_observations`.
+  - `2026_12_09_000005` registers the tasks. `pricing:events`, both offers scans and `pricing:digest` are on. Both `pricing:scan` tiers are off.
+- **Step 4, price events:**
+  - **Detection:** `App\Pricing\Events\PriceEventDetector` is pure, with rules from spec 10.7. One addition: the new price must also be below the median by more than the 2% close band, so a return from a brief spike isn't a drop.
+  - **Sync:** `PriceEventSync` replays each product with new observations and keeps rows keyed by (product, scope, first new time).
+  - **Series:** Amazon.ca's own `ok` prices per province, plus ALL, which is each scan's highest province price, so it only falls when every province fell.
+  - **Command and pages:** `pricing:events [--all] [--no-alerts]`, the events list, and the product timeline (a stepped chart with event bands, and a "sellers on this listing" section).
+- **Step 5:** `SpApiClient::getItemOffers` (a read), `App\Pricing\Offers\OfferCollector` and `pricing:offers-scan --tier=A|all`. Rows are stored with seller IDs. Amazon's own offer is `pricing.amazon_seller_id`, verified on the 13 saved listings.
+- **Step 7:**
+  - **Attribution:** `App\Pricing\Events\Attribution`, rated strong, moderate or weak, recomputed on each pass. The evidence is a promotion on the page, or another seller (offers API or page buy box). Retailer prices and aged inventory are "not checked".
+  - **Change alert:** `EventAlerts` (alert-level ALL events from the last 48 hours only) with `PriceEventsChangedNotification`.
+  - **Digest:** `Digest` and `PriceDigestNotification`, run by `pricing:digest`.
+  - **Recipients:** `Recipients`, which is `PRICING_ALERTS_TO`, or else every active admin.
+- **Step 8:**
+  - **Scan:** `PricingScanCommand` (`pricing:scan --tier=A|B`) extends the ported scan through small hooks. The old daily behaviour is unchanged, and its tests pass.
+  - **Ranking:** `RevenueRanking` reads the old app's weekly sales until Phase 1 and falls back to product order.
+  - **Ceiling:** a daily page ceiling shared by both tiers.
+  - **Failures:** a throttled run fails (Appendix B), and parser health marks a run suspect and emails admins.
+- **Other changes:**
+  - `pricing:prune` also prunes offers.
+  - `chartTheme` has `gap`.
+  - The dashboard links to price events and each product's timeline.
+
+### Verified on the local restored copy (counts only)
+- **Replay:** `pricing:events --all` over the real history (2026-08-16 to 2026-11-25): 135 products and 973 events (195 for all provinces, about the same in each province), in 25 s at 67 MB under 256M.
+  - **All-provinces events:** 160 reached alert level, 51 are open, and 135 recovered. 107 were deeper than 20%.
+  - **Samples:** they look genuine. For example, $59.99 to $29.47 overnight, then $24.87. Another product was raised to $29.99 for two days, then dropped to $14.39; that's 52% against the old price and 40% against the median.
+- **Attribution on history:** 191 unknown and 4 weak, as expected. The old scans didn't read deal badges, and offers start now.
+- **In headless Chrome:** the events list (195 rows) and a timeline (chart drawn) load with no console errors. Fixed from the screenshots:
+  - the table was too wide
+  - a "−0.0%" depth
+  - the timeline repeated each event per province (province rows now show only when no all-provinces event started that day)
+
+### Test status
+1,014 pass (parallel), Pint is clean, and the assets build. New tests:
+- `PriceEventDetectorTest` 9
+- `PriceEventsTest` 7
+- `OffersAlertsScanTest` 11: offers, the no-offers row, attribution, alerts once and never old, the digest, recipients, tier A's 4-hour cycle, the page ceiling, parser health
+
+### Assumed, and the defaults used
+- **Alerts:** they go to every active admin unless `PRICING_ALERTS_TO` is set (decision 2026-11-24: alerts only to the super admin).
+- **Tier A ranking:** reads the old app's ordered revenue over 90 days.
+- **Digest time:** 07:30 Toronto, after the old app's 07:00 alert.
+
+### Next step
+The server list in the session summary, then the Phase 2 gate:
+- Lesley reviews the replayed events.
+- Two weeks of shadow alerts.
+- Tune the thresholds.
+
 ## 2026-11-29: Phase 2 plan approved; steps 1 to 3 (parser on real pages, price history import, the ported pages)
 
 ### What changed
@@ -211,6 +270,11 @@ On the server, the first `legacy:import-price-monitor` copied 106 scan runs, 54,
 
 ### Test status
 987 pass (parallel), Pint is clean, and the assets build.
+
+### Verified live (Lesley's output, 2026-11-29, after step 3 deployed)
+- **`legacy:import-platform`:** it moved 10 grants from `tool.price-monitor` to `tool.pricing-intelligence` (10 new, 10 removed), and updated the tool's order and active flag. It copied 36 scheduled tasks and changed none.
+- **`compare:price-monitor`:** all five sections matched, including the dashboard figures for 106 runs.
+- **Admin > Scheduler:** `price-monitor:scan` and `price-monitor:near-cost-alert` are off in this app. Both stay on in the old app.
 
 ## 2026-11-28: `legacy:sync` rehearsed on the server, Phase 0 signed off, every group moved
 
