@@ -483,6 +483,24 @@ sudo -u "$(stat -c %U .)" /opt/plesk/php/8.4/bin/php artisan compare:image-manag
 sudo rsync -a --chown="$(stat -c %U:%G .)" /var/www/vhosts/tools.biosteel.com/httpdocs/storage/app/public/vc-image-manager/ storage/app/public/vc-image-manager/
 ```
 
+### `legacy:import-price-monitor` and `compare:price-monitor` (Phase 2)
+
+The old app keeps scanning Amazon.ca until the end of Phase 3 (decision 2026-11-29). Until then, Pricing Intelligence reads a copy of its scans.
+
+- **Hourly copy:** the scheduled task `legacy:import-price-monitor` runs at :45. It copies scan runs, new price checks and the alert settings. Price checks become `price_observations`, keeping their IDs, with `source = old_app`.
+- **Statuses:** each check gets a new status from the old seller column: `ok`, `no_offer`, `unavailable`, `fetch_failed` or `blocked`. The old status is kept as `evaluation`.
+- **`--full`:** by default only checks past the highest ID already copied are read, since the old app never changes a check. `--full` reads them all again.
+- **`compare:price-monitor`:** turns every copied observation back into the old row and hashes both sides. It also compares scan runs and the alert tables.
+- **Unreliable column:** `page_list_price` from the old app is unreliable (found issue 38).
+- **Local check:** on the restored copy, 52,360 checks took 11 s and 79 MB under 256M. The hourly run takes under a second.
+- **`pricing:prune`** runs daily at 03:25. It deletes observations older than three years (`pricing.observation_retention_days`) and the queue rows of scans older than 14 days.
+
+```bash
+$PHP legacy:import-price-monitor     # new checks only
+$PHP legacy:import-price-monitor --full
+$PHP compare:price-monitor
+```
+
 ## Moving tools from the old app
 
 Tools move one group at a time (plan section 6, decision 2026-12-07). The old app stays live at `tools.biosteel.com` for everything not rebuilt yet. Groups are defined in `config/cutover.php`.

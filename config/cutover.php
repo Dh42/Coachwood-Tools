@@ -91,5 +91,19 @@ return [
                 'Before `tools.biosteel.com` moves here, copy the image files (README, VC Image Manager).',
             ],
         ],
+        // Phase 2. Moves at the end of Phase 3, when the old tools that read
+        // price_checks have been rebuilt (decision 2026-11-29). Until then the
+        // old app scans Amazon.ca and legacy:import-price-monitor copies it hourly.
+        'pricing' => [
+            'label' => 'Pricing Intelligence (the old Amazon.ca Price Monitor)',
+            'tools' => ['pricing-intelligence'],
+            'imports' => ['legacy:import-price-monitor'],
+            'compares' => ['compare:price-monitor'],
+            'task_prefixes' => ['price-monitor:', 'pricing:'],
+            'after_move' => [
+                'In Admin > Scheduler, switch off `legacy:import-price-monitor` (it refuses now anyway).',
+                'Only one app may scan Amazon.ca: check that the old app\'s `price-monitor:scan` is off, then switch on `pricing:scan` here.',
+            ],
+        ],
     ],
 ];

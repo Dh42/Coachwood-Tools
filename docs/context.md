@@ -7,7 +7,7 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
-## 2026-11-29: Phase 2 plan approved; step 1 started (scraper port, capture command)
+## 2026-11-29: Phase 2 plan approved; steps 1 and 2 (parser on real pages, price history import)
 
 ### What changed
 - **Phase 2 plan approved** (`docs/phase-2-plan.md`, decision 2026-11-29). In summary:
@@ -99,13 +99,58 @@ Labels follow the old practice:
 ### Test status
 922 pass (parallel), and Pint is clean. Every page case in `AmazonPageParserTest` failed on the committed parser first.
 
-### Next step
-Step 1 is done apart from `fetch_failed`, which isn't tested because `fetch()` makes real requests.
+### Step 2: observations and the history import
+- **Tables** (migration `2026_12_09_000001`):
+  - `provinces`, seeded with the old app's four
+  - `province_cookies`
+  - `scan_runs`, with `source` and `tier` added
+  - `scan_queue`
+  - `price_observations`
+  - the two alert tables
 
-Step 2:
-- **Tables:** `price_observations`, plus the scan tables.
-- **`legacy:import-price-monitor`:** it maps the old rows to the new statuses through their seller column. `page_list_price` is copied but flagged as unreliable (found issue 38).
-- **`compare:price-monitor`.**
+  **On `price_observations`:**
+  - It has the spec 7.4 columns, plus `source`, `evaluation` (the old status, so the ported pages read the same), and the old evaluation's columns (discount and over-cost percentages).
+  - `product_id` has no foreign key, because products are copied separately and an observation can arrive first.
+  - The migrations are named 2026-12-09 so they sort after the wrongly dated ones.
+- **`App\Legacy\PriceMonitorImporter`**, run by `legacy:import-price-monitor`:
+  - **Scan runs:** every run is upserted on its ID.
+  - **Price checks:** copied to observations, keeping their IDs. Only checks past the highest copied ID are read, or all of them with `--full`.
+  - **Alert tables:** mirrored.
+  - **Statuses:** split by the old seller column, so `ok`, `fetch_failed`, `unavailable`, `blocked`, or `no_offer`. Old "No buy box" rows include some that were really out of stock, and the old data can't tell them apart.
+  - **Safety:** it never touches this app's own runs, and it refuses once the `pricing` group has moved.
+- **`compare:price-monitor`:** it turns each copied observation back into its old row and hashes both sides a chunk at a time. It also compares scan runs and the alert tables. The page figures come in step 3.
+- **`pricing:prune`:** it deletes observations past `pricing.observation_retention_days` (1,095 `[A]`) and the queue rows of scans more than 14 days old, in batches. `config/pricing.php` is new.
+- **Tasks registered:** `legacy:import-price-monitor` hourly at :45, which is between the old app's scans, and `pricing:prune` daily at 03:25.
+- **New cutover group `pricing`:**
+  - tools `pricing-intelligence`
+  - tasks `price-monitor:` and `pricing:`
+  - `legacy:sync` now runs its import and comparison
+
+  It moves at the end of Phase 3.
+- **Tests:** `ImportPriceMonitorTest` (7):
+  - the status mapping
+  - the incremental and `--full` runs
+  - this app's own rows left alone
+  - a dry run
+  - the refusal after the move
+  - the prune
+  - the task registration
+
+### Verified on the local restored copy (counts only)
+- **Import:** 102 runs and 52,360 checks in 11 s, with 79 MB peak under a 256M limit. `compare:price-monitor` matched all four sections.
+- **Hourly re-run:** 0.3 s, nothing new read. The "highest copied ID" query uses the `(source, id)` index (`EXPLAIN`: "Select tables optimized away").
+- **Statuses:** 33,417 ok, 8,686 unavailable, 5,367 no offer, 4,671 fetch failed and 219 blocked.
+
+### Test status
+929 pass (parallel), and Pint is clean.
+
+### Next step
+**On the server, after the deploy:**
+1. Run `$PHP legacy:import-price-monitor`, then `$PHP compare:price-monitor`.
+2. In Admin > Scheduler, check that the two new tasks are there.
+
+**Then step 3:** the ported pages (dashboard by province, trends, CSV export, alert settings) on `price_observations`, and the near-cost alert in shadow.
+- **Watch out:** `legacy:import-platform` copies each task's enabled flag from the old app. So once step 3 registers `price-monitor:near-cost-alert`, it would be switched on here and email the old recipients. It must be kept off, or sent to Lesley only.
 
 ## 2026-11-28: `legacy:sync` rehearsed on the server, Phase 0 signed off, every group moved
 
