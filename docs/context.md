@@ -7,7 +7,7 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
-## 2026-11-28: `legacy:sync` rehearsed on the server
+## 2026-11-28: `legacy:sync` rehearsed on the server, Phase 0 signed off, every group moved
 
 A note on dates: the entries below dated 2026-12-01 to 2026-12-08 were written on 2026-11-27 and 2026-11-28 (see the git history). They were dated wrongly, and so were the migration file names of the same steps. The migration names are left alone, since the server has already run them.
 
@@ -30,11 +30,26 @@ A note on dates: the entries below dated 2026-12-01 to 2026-12-08 were written o
 5. `legacy:sync` rehearsed on the server, with its run time: done, 786.6 s.
 6. Lesley signs off: **yes, 2026-11-28.** Lesley has compared the data, accepts the one ASP order, and calls the switch now. Every group moves, all writes come from this app, and bugs are fixed as they are found.
 
-### Open question
+### The move (verified live, from Lesley)
+- **All eight groups have moved** to this app, with their tools and tasks switched off in the old app. Every write now comes from this app.
+- **ASP:** the move's final comparison found differences twice, so the group did not move on the first try. Lesley moved it after that. The differences were not looked at further: Lesley accepted them. The nightly `asp:catch-up` refetches orders updated in the last 48 hours.
+- **Webhooks:** the new app registers its Shopify subscriptions with `stockout:register-webhook` and `asp:register-webhooks CP|BS`. Shopify writes are refused until a group has moved.
+- **The after-move text was wrong:** it said to remove the old app's subscriptions "in Shopify", but subscriptions made through the API don't show in the Shopify admin. They still deliver to the old app. They have to be deleted through the API before `tools.biosteel.com` points here, because both apps use the same paths and every event would then arrive twice (build spec 14.2: one URL per store).
+
+### Lost Sales webhook rejected (verified live, from Lesley's output)
+- **What happened:** every `inventory_levels/update` delivery to this app got a 401. ASP's deliveries got 200, and the old app's inventory deliveries got 200.
+- **Cause:** the server `.env` had `STOCKOUT_SHOPIFY_ACCESS_TOKEN` filled in. The old app's is blank. With a token set, the client uses it instead of logging in as the Lost Sales app, so the subscription belonged to the app that token came from, and Shopify signed with that app's secret. `STOCKOUT_SHOPIFY_CLIENT_SECRET` is the same in both apps.
+- **Fix (Lesley, on the server):** deleted that subscription with the same token, blanked the token, then registered again. The new subscription (created 2026-11-29 00:14 UTC) belongs to the Stockout app, beside the old app's (2026-09-28). Deliveries started passing (200). The 401s straight after it are assumed to be Shopify retrying the deliveries that failed earlier, to be confirmed.
+
+- **Delivery counts (Lesley):** from 00:15 UTC, 100 deliveries accepted and 88 rejected, and 25 webhook events saved in the hour before. The rejections are assumed to be retries; to be checked hourly.
+- **Found issue 36:** `stockout:register-webhook` now prints the Shopify app it is acting as, and warns when `STOCKOUT_SHOPIFY_ACCESS_TOKEN` is set. Two new tests in `LostSalesFixesTest`. 872 pass on SQLite. Not re-run on MariaDB, since it touches no queries. Pint is clean.
+
+### Open questions
 - Should the wrongly dated entries in this log and the other docs be corrected to their real dates? The migration names stay.
+- Should a `shopify:webhooks` command list the subscriptions and delete the old app's?
 
 ### Next step
-Lesley moves every group on the server with `cutover:move`, read-only groups first, then Team Sponsorship, then the listings group, switching each one's tools and tasks off in the old app first, and does each group's after-move steps. Then the next phase: Phase 2 (Pricing Intelligence) was recommended, or Phase 1 (Data foundation), starting with a written plan.
+The after-move checks: webhook deliveries arriving, one real sponsorship, one real edit in each listings editor, and `listings:audit-run` back to `0 8 * * *`. Then the next phase. Phase 2 (Pricing Intelligence) is recommended over Phase 1 (Data foundation), and it starts with a written plan for Lesley to approve.
 
 ## 2026-12-08: `legacy:sync` on the server ran out of memory
 

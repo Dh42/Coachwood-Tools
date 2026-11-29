@@ -29,6 +29,7 @@ class StockoutRegisterWebhookCommand extends Command
 
     private const LIST_QUERY = <<<'GQL'
         query {
+            currentAppInstallation { app { title } }
             webhookSubscriptions(first: 25, topics: [INVENTORY_LEVELS_UPDATE]) {
                 edges { node { id uri } }
             }
@@ -59,6 +60,14 @@ class StockoutRegisterWebhookCommand extends Command
             $this->error('Shopify error listing existing subscriptions: '.($existing['errors'][0]['message'] ?? 'unknown error'));
 
             return self::FAILURE;
+        }
+
+        // Found issue 36: the subscription belongs to the app whose token
+        // makes it, and Shopify signs deliveries with that app's secret. A
+        // fixed token from another app means every delivery fails with 401.
+        $this->line('Acting as the Shopify app "'.($existing['data']['currentAppInstallation']['app']['title'] ?? 'unknown').'".');
+        if (filled(config('stockout.shopify.access_token'))) {
+            $this->warn('STOCKOUT_SHOPIFY_ACCESS_TOKEN is set, so the subscription belongs to the app that token came from. Deliveries are checked against STOCKOUT_SHOPIFY_CLIENT_SECRET: unless that is the same app (normally Stockout), every one is rejected. Leave the token blank on the server.');
         }
 
         foreach ($existing['data']['webhookSubscriptions']['edges'] ?? [] as $edge) {

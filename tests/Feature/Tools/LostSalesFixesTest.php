@@ -108,4 +108,49 @@ class LostSalesFixesTest extends TestCase
 
         Http::assertSentCount(1); // the read-only list, never the create
     }
+
+    /**
+     * Found issue 36: with STOCKOUT_SHOPIFY_ACCESS_TOKEN set, the subscription
+     * belongs to whichever app that token came from, and Shopify signs with
+     * that app's secret, so every delivery is rejected (401). The command
+     * names the app it is acting as, and warns when a fixed token is set.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    private function fakeWebhookList(string $appTitle, array $config): void
+    {
+        config($config + [
+            'tools.external_writes' => true,
+            'stockout.shopify.store' => 'shopify-test.myshopify.com',
+            'stockout.webhook_secret' => 'test-secret',
+            'stockout.webhook_callback_url' => 'https://tools.example/webhooks/shopify/inventory-levels-update',
+        ]);
+        Http::fake([
+            'shopify-test.myshopify.com/admin/oauth/access_token' => Http::response(['access_token' => 'fetched', 'expires_in' => 86399]),
+            'shopify-test.myshopify.com/*' => Http::response(['data' => [
+                'currentAppInstallation' => ['app' => ['title' => $appTitle]],
+                'webhookSubscriptions' => ['edges' => [['node' => ['id' => 'gid://shopify/WebhookSubscription/1', 'uri' => 'https://tools.example/webhooks/shopify/inventory-levels-update']]]],
+            ]]),
+        ]);
+    }
+
+    public function test_registering_the_webhook_warns_when_a_fixed_token_is_set(): void
+    {
+        $this->fakeWebhookList('Made-up Other App', ['stockout.shopify.access_token' => 'test-token']);
+
+        $this->artisan('stockout:register-webhook')
+            ->expectsOutputToContain('Acting as the Shopify app "Made-up Other App"')
+            ->expectsOutputToContain('STOCKOUT_SHOPIFY_ACCESS_TOKEN is set')
+            ->assertSuccessful();
+    }
+
+    public function test_registering_the_webhook_without_a_fixed_token_names_the_app_and_does_not_warn(): void
+    {
+        $this->fakeWebhookList('Made-up Stockout', ['stockout.shopify.access_token' => '', 'stockout.shopify.client_id' => 'made-up-id', 'stockout.shopify.client_secret' => 'made-up-secret']);
+
+        $this->artisan('stockout:register-webhook')
+            ->expectsOutputToContain('Acting as the Shopify app "Made-up Stockout"')
+            ->doesntExpectOutputToContain('STOCKOUT_SHOPIFY_ACCESS_TOKEN is set')
+            ->assertSuccessful();
+    }
 }
