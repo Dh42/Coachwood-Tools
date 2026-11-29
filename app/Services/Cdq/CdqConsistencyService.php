@@ -72,6 +72,9 @@ class CdqConsistencyService
     /** Why the last evaluate() didn't check the listing, in words; null when it did. */
     public ?string $lastFailure = null;
 
+    /** The start of the last reply that couldn't be read (cdq:consistency --show-replies). Listing text only; no customer data. */
+    public ?string $lastUnreadableReply = null;
+
     /**
      * Whether the last evaluate() really checked the listing. False when
      * Anthropic couldn't be asked (no key), failed, or answered in a shape
@@ -102,6 +105,7 @@ class CdqConsistencyService
 
         $this->lastChecked = false;
         $this->lastFailure = null;
+        $this->lastUnreadableReply = null;
 
         if (in_array($score->grade, ['U', 'D'], true)) {
             return $score;
@@ -186,6 +190,7 @@ class CdqConsistencyService
         if ($parsed === null) {
             // Found issue 42: this was silent, and every live answer landed here.
             $this->lastFailure = sprintf('reply was not the expected JSON (stop reason: %s)', $response['stop_reason'] ?? 'unknown');
+            $this->lastUnreadableReply = mb_strimwidth((string) AnthropicClient::extractText($response), 0, 400, '…');
             Log::warning('CDQ consistency pass: malformed response, not checked', [
                 'snapshot_id' => $snapshot->id, 'stop_reason' => $response['stop_reason'] ?? null,
                 'length' => strlen((string) AnthropicClient::extractText($response)),

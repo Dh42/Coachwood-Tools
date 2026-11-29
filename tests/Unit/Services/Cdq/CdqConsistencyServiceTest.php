@@ -133,6 +133,7 @@ class CdqConsistencyServiceTest extends TestCase
 
         $this->assertFalse($service->lastEvaluationWasChecked());
         $this->assertSame('reply was not the expected JSON (stop reason: max_tokens)', $service->lastFailure);
+        $this->assertSame('{"conflicts": [{"check_code": "CONS', $service->lastUnreadableReply);
     }
 
     public function test_a_malformed_response_yields_full_credit_not_a_deduction(): void

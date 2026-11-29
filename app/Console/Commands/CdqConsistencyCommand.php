@@ -17,7 +17,8 @@ use Illuminate\Support\Collection;
  */
 class CdqConsistencyCommand extends Command
 {
-    protected $signature = 'cdq:consistency {--asin=} {--snapshot=} {--prompt-version=v1}';
+    protected $signature = 'cdq:consistency {--asin=} {--snapshot=} {--prompt-version=v1}
+        {--show-replies : Print the start of each reply that could not be read}';
 
     protected $description = 'CDQ Phase 4 — evaluates the CONSIST dimension (LLM cross-field consistency) and updates existing cdq_score rows';
 
@@ -55,6 +56,9 @@ class CdqConsistencyCommand extends Command
                 };
                 if ($service->lastFailure !== null) {
                     $reasons[$service->lastFailure] = ($reasons[$service->lastFailure] ?? 0) + 1;
+                }
+                if ($this->option('show-replies') && $service->lastUnreadableReply !== null) {
+                    $this->line("  {$snapshot->asin} replied: ".str_replace("\n", ' ', $service->lastUnreadableReply));
                 }
             } catch (\RuntimeException $e) {
                 $failed[] = "{$snapshot->asin}: {$e->getMessage()}";
