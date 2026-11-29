@@ -1535,3 +1535,50 @@
     from { background-position: 200% 0; }
     to { background-position: -200% 0; }
 }
+
+/* Pricing Intelligence dashboard (Phase 2, step 3). Tones come from .tone-*. */
+@layer components {
+    .btn[aria-disabled='true'] {
+        pointer-events: none;
+        opacity: 0.5;
+    }
+
+    .pm-tally {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+        gap: var(--space-2);
+    }
+
+    .pm-tally-tile {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+        padding: var(--space-3);
+        text-align: left;
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--tone, var(--border));
+        border-radius: var(--radius-md);
+        background: transparent;
+        color: var(--text);
+        cursor: pointer;
+    }
+
+    .pm-tally-tile .stat-value {
+        color: var(--tone, var(--text));
+    }
+
+    .pm-tally-tile[aria-pressed='true'] {
+        background: var(--surface-2);
+        border-color: var(--tone, var(--accent));
+    }
+
+    /* The row's most serious flag, as a stripe, not a wash: washes read badly in dark mode. */
+    .pm-table tr.pm-row > td:first-child {
+        box-shadow: inset 3px 0 0 var(--tone, transparent);
+    }
+
+    .pm-table td.pm-cell {
+        color: var(--tone);
+        font-weight: var(--weight-semibold);
+    }
+}

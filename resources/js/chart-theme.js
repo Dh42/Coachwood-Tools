@@ -33,6 +33,7 @@ export function chartTheme() {
         bad: token('bad'),
         warn: token('warn'),
         near: token('near'),
+        gap: token('gap'),
         info: token('info'),
         series: Array.from({ length: SERIES }, (_, i) => token(`series-${i + 1}`)),
         fontFamily: token('font-sans'),

@@ -113,7 +113,7 @@ Each step goes to `main` (decision 2026-12-02) with:
 
 - **Routes:** the tool becomes **Pricing Intelligence** at `/tools/pricing-intelligence`. `/tools/price-monitor/*` redirects, and `tool.price-monitor` access is mapped on import, as Lost Sales was (answer 6).
 - **Ported pages:** dashboard by province (tally, flagged rows, CSV export), trends with drilldown, and alert settings (recipients, categories, send time, test send). The products page stays in the old app until Phase 1. Here, a read-only product list links to the old page.
-- **Near-cost alert:** `price-monitor:near-cost-alert` is ported. In shadow it goes to Lesley only (decision 2026-11-24, Alerts).
+- **Near-cost alert:** `price-monitor:near-cost-alert` is ported, but stays off here until the move: the old app still sends it to the same recipients, and the platform import would otherwise switch it on. The page's "Send test" sends what it would contain to one address. (Changed while building step 3; the plan first said it would go to Lesley only.)
 - **The run used:** every page and email says which run it used, and whether that run was complete, throttled or partial (Appendix B).
 
 ### Step 4: price events

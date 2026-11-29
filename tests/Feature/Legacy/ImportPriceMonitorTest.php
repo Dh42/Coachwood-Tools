@@ -23,7 +23,7 @@ class ImportPriceMonitorTest extends TestCase
         parent::setUp();
 
         $schema = Schema::connection('legacy');
-        foreach (['price_checks', 'scan_runs', 'price_monitor_alert_recipients', 'price_monitor_alert_settings'] as $table) {
+        foreach (['price_checks', 'scan_runs', 'price_monitor_alert_recipients', 'price_monitor_alert_settings', 'products'] as $table) {
             $schema->dropIfExists($table);
         }
         // The old app's tables, as its migrations made them.
@@ -55,6 +55,14 @@ class ImportPriceMonitorTest extends TestCase
             $t->decimal('over_cost_pct', 5, 1)->nullable();
             $t->string('status');
         });
+        $schema->create('products', function (Blueprint $t) {
+            $t->id();
+            $t->string('asin');
+            $t->string('sku')->nullable();
+            $t->string('title');
+            $t->decimal('list_price', 10, 2)->nullable();
+            $t->decimal('cost', 10, 2)->nullable();
+        });
         $schema->create('price_monitor_alert_recipients', function (Blueprint $t) {
             $t->id();
             $t->string('email');
@@ -81,6 +89,11 @@ class ImportPriceMonitorTest extends TestCase
             $check(105, ['seller' => 'No buy box', 'status' => 'nooffer', 'product_id' => 4]),
             $check(106, ['seller' => 'Bot check', 'blocked' => true, 'status' => 'blocked', 'product_id' => 4, 'province_code' => 'BC']),
         ]);
+        // The products, in both apps (legacy:import-products keeps them the same), for the dashboard figures.
+        foreach ([3 => 'B0MADEUP03', 4 => 'B0MADEUP04'] as $id => $asin) {
+            $old->table('products')->insert(['id' => $id, 'asin' => $asin, 'sku' => $asin.'-SKU', 'title' => 'Made-up '.$asin, 'list_price' => 22.00, 'cost' => 10.00]);
+            DB::table('products')->insert(['id' => $id, 'asin' => $asin, 'sku' => $asin.'-SKU', 'title' => 'Made-up '.$asin, 'type' => 'DRINK_FLAVORED', 'list_price' => 22.00, 'cost' => 10.00, 'active' => true]);
+        }
         $old->table('price_monitor_alert_recipients')->insert(['id' => 1, 'email' => 'alerts@example.com', 'created_at' => '2026-10-01 00:00:00', 'updated_at' => '2026-10-01 00:00:00']);
         $old->table('price_monitor_alert_settings')->insert(['id' => 1, 'categories' => '["nearcost"]', 'created_at' => '2026-10-01 00:00:00', 'updated_at' => '2026-10-01 00:00:00']);
     }
@@ -120,6 +133,17 @@ class ImportPriceMonitorTest extends TestCase
         $this->artisan('compare:price-monitor')->expectsOutputToContain('1 section(s) differ')->assertFailed();
         $this->artisan('legacy:import-price-monitor', ['--full' => true])->assertSuccessful();
         $this->artisan('compare:price-monitor')->expectsOutputToContain('Everything matches')->assertSuccessful();
+    }
+
+    /** The dashboard figures are worked out from each app's own tables, so a change that moves a product between categories shows there too. */
+    public function test_the_dashboard_figures_differ_when_a_copied_check_is_judged_differently(): void
+    {
+        $this->artisan('legacy:import-price-monitor')->assertSuccessful();
+        DB::table('price_observations')->where('id', 101)->update(['evaluation' => 'ok']);
+
+        $this->artisan('compare:price-monitor')
+            ->expectsOutputToContain('2 section(s) differ')
+            ->assertFailed();
     }
 
     public function test_this_apps_own_runs_and_observations_are_left_alone_and_not_compared(): void

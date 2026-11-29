@@ -320,6 +320,16 @@ Ported from the old app's Stockout Lost Sales Estimator and renamed (decision D7
 - **Webhook:** `POST /webhooks/shopify/inventory-levels-update`, HMAC-checked with `STOCKOUT_SHOPIFY_CLIENT_SECRET`, one primary-key read and one insert. No subscription points at this app until cutover. `stockout:register-webhook` creates one only when `TOOLS_EXTERNAL_WRITES=true`.
 - **Settings:** `SHOPIFY_STORE`, and either `STOCKOUT_SHOPIFY_ACCESS_TOKEN` (used as it is) or `STOCKOUT_SHOPIFY_CLIENT_ID` and `STOCKOUT_SHOPIFY_CLIENT_SECRET` (the tool's own custom app; a token is then fetched and cached for 20 hours). The client secret is also what the webhook's signature is checked with, so it's needed at cutover.
 
+### Pricing Intelligence (`/tools/pricing-intelligence`, `tool.pricing-intelligence`)
+
+Rebuilt from the Amazon.ca Price Monitor (Phase 2, `docs/phase-2-plan.md`; decision 2026-11-29: renamed, new URL and permission). `/tools/price-monitor/*` redirects, and the platform import moves `tool.price-monitor` grants to the new permission.
+
+- **Pages:** the dashboard by province (tally tiles that filter, flagged or all rows, CSV export, copy ASINs, past scan days), trends with a drilldown per point, and alert settings. The products page stays in the old app until Phase 1; the dashboard links to it (`PRICING_OLD_PRODUCTS_URL`).
+- **Data:** `price_observations` (spec 7.4). Until the end of Phase 3 every row is the old app's scan, copied hourly by `legacy:import-price-monitor` (Imports, below). The pages judge prices exactly as the old app did: each observation keeps the old status as `evaluation`, and `Categorizer` is unchanged.
+- **Scan and alert, both off until the `pricing` group moves:** `price-monitor:scan` (only one app may scan Amazon.ca, and that is the old app until then) and `price-monitor:near-cost-alert` (the old app still sends it). The platform import keeps them off whatever the old app says (`PlatformImporter::DISABLED_UNTIL_CUTOVER`). Alert settings' **Send test** shows what the email would contain.
+- **Scan, once on:** writes observations with the parser's status (`ok`, `no_offer`, `unavailable`, `fetch_failed`, `parse_failed`, `blocked`) and the Phase 2 fields (Subscribe & Save price, availability, deal badge, promotion, coupon). It ignores runs copied from the old app.
+- **Settings:** `config/price_monitor.php` (the scanner's, unchanged) and `config/pricing.php` (retention, the old products page).
+
 ### Shared product lists
 
 `products` (Vendor Central, .ca) and `sc_products` (Seller Central, US) are copies of the old app's tables until Phase 1 rebuilds the catalog (plan section 5, "Shared tables"). `legacy:import-products` mirrors them, IDs included, and runs daily at 00:30 UTC as the "Products Sync From Old App" task. The SC Listings Editor's Sync Products also writes `sc_products`; a SKU it added that the old app has under another ID is removed before the mirror, which then brings the old app's row in.

@@ -53,7 +53,7 @@ final class PlatformImporter
     private const CHUNK = 1000;
 
     /** Old slug => new slug, for tools renamed in this app (decision D7). */
-    public const RENAMED_TOOLS = ['stockout' => 'biosteel-shopify-lost-sales'];
+    public const RENAMED_TOOLS = ['stockout' => 'biosteel-shopify-lost-sales', 'price-monitor' => 'pricing-intelligence'];
 
     /**
      * Task => the task whose enabled flag it takes, whatever the old app says
@@ -369,7 +369,7 @@ final class PlatformImporter
     }
 
     /** Commands that stay disabled here whatever the old app says (plan section 2, rule 6). */
-    public const DISABLED_UNTIL_CUTOVER = ['asp:backfill'];
+    public const DISABLED_UNTIL_CUTOVER = ['asp:backfill', 'price-monitor:scan', 'price-monitor:near-cost-alert'];
 
     /**
      * Command => the schedule it keeps here until cutover, whatever the old

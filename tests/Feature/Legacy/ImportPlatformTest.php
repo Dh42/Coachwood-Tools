@@ -423,6 +423,32 @@ class ImportPlatformTest extends TestCase
         $this->assertSame(22, $tool->sort_order);
     }
 
+    /**
+     * Phase 2 (decision 2026-11-29): only one app may scan Amazon.ca, and the
+     * old app still sends the price alert, so both stay off here, with the old
+     * app's send time, until the pricing group moves. The renamed tool's
+     * grants move to Pricing Intelligence.
+     */
+    public function test_the_price_scan_and_alert_stay_off_and_price_monitor_access_moves_to_pricing_intelligence(): void
+    {
+        $legacy = DB::connection('legacy');
+        $legacy->table('scheduled_tasks')->insert([
+            ['name' => 'Scan', 'command' => 'price-monitor:scan', 'cron_expression' => '0 */2 * * *', 'timezone' => null, 'enabled' => true],
+            ['name' => 'Alert', 'command' => 'price-monitor:near-cost-alert', 'cron_expression' => '30 6 * * *', 'timezone' => 'America/Toronto', 'enabled' => true],
+        ]);
+        $legacy->table('permissions')->insert(['id' => 33, 'name' => 'tool.price-monitor', 'guard_name' => 'web']);
+        $legacy->table('model_has_permissions')->insert(['permission_id' => 33, 'model_type' => User::class, 'model_id' => 5]);
+        $legacy->table('tools')->insert(['name' => 'Amazon.ca Price Monitor', 'slug' => 'price-monitor', 'url' => '/tools/price-monitor', 'active' => true, 'sort_order' => 1]);
+
+        $this->artisan('legacy:import-platform')->assertSuccessful();
+
+        $this->assertFalse(ScheduledTask::where('command', 'price-monitor:scan')->sole()->enabled);
+        $alert = ScheduledTask::where('command', 'price-monitor:near-cost-alert')->sole();
+        $this->assertSame([false, '30 6 * * *'], [$alert->enabled, $alert->cron_expression]);
+        $this->assertTrue(User::findOrFail(5)->hasDirectPermission('tool.pricing-intelligence'));
+        $this->assertSame(1, Tool::where('slug', 'pricing-intelligence')->sole()->sort_order);
+    }
+
     /** Decision 2026-12-06: both apps share one SP-API rate limit, so this app's audit runs after the old app's. */
     public function test_the_listings_audit_keeps_its_later_time_until_cutover(): void
     {

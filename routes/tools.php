@@ -6,6 +6,9 @@ use App\Http\Controllers\Tools\FeedbackController;
 use App\Http\Controllers\Tools\ImageManagerController;
 use App\Http\Controllers\Tools\Listings\SellerListingController;
 use App\Http\Controllers\Tools\Listings\VendorListingController;
+use App\Http\Controllers\Tools\PriceMonitor\AlertSettingsController as PriceMonitorAlertSettingsController;
+use App\Http\Controllers\Tools\PriceMonitor\DashboardController as PriceMonitorDashboardController;
+use App\Http\Controllers\Tools\PriceMonitor\TrendController as PriceMonitorTrendController;
 use App\Http\Controllers\Tools\StockoutController;
 use App\Http\Controllers\Tools\TeamAppStatsController;
 use App\Http\Controllers\Tools\TeamSponsorshipController;
@@ -68,6 +71,35 @@ Route::middleware(['auth', 'permission:tool.biosteel-shopify-lost-sales'])
 
 Route::get('tools/stockout', fn (Request $request) => redirect()->route('tools.biosteel-shopify-lost-sales.index', $request->query(), 301))
     ->name('tools.stockout.redirect');
+
+// Pricing Intelligence, rebuilt from the Amazon.ca Price Monitor (Phase 2,
+// decision 2026-11-29). The old URLs redirect, keeping the query string. The
+// products page stays in the old app until Phase 1, so /products redirects to
+// the dashboard, which links to it.
+Route::middleware(['auth', 'permission:tool.pricing-intelligence'])
+    ->prefix('tools/pricing-intelligence')
+    ->name('tools.pricing-intelligence.')
+    ->group(function () {
+        Route::get('/', [PriceMonitorDashboardController::class, 'index'])->name('index');
+        Route::get('/export', [PriceMonitorDashboardController::class, 'export'])->name('export');
+
+        Route::get('/trends', [PriceMonitorTrendController::class, 'index'])->name('trends.index');
+        Route::get('/trends/drilldown', [PriceMonitorTrendController::class, 'drilldown'])->name('trends.drilldown');
+
+        Route::get('/alert-settings', [PriceMonitorAlertSettingsController::class, 'index'])->name('alert-settings.index');
+        Route::post('/alert-settings/recipients', [PriceMonitorAlertSettingsController::class, 'storeRecipient'])->name('alert-settings.recipients.store');
+        Route::delete('/alert-settings/recipients/{recipient}', [PriceMonitorAlertSettingsController::class, 'destroyRecipient'])->name('alert-settings.recipients.destroy');
+        Route::put('/alert-settings/categories', [PriceMonitorAlertSettingsController::class, 'updateCategories'])->name('alert-settings.categories.update');
+        Route::put('/alert-settings/schedule', [PriceMonitorAlertSettingsController::class, 'updateSchedule'])->name('alert-settings.schedule.update');
+        Route::post('/alert-settings/test-send', [PriceMonitorAlertSettingsController::class, 'sendTest'])->name('alert-settings.test-send');
+    });
+
+Route::get('tools/price-monitor/{path?}', function (Request $request, string $path = '') {
+    $path = in_array($path, ['export', 'trends', 'trends/drilldown', 'alert-settings'], true) ? '/'.$path : '';
+    $query = $request->getQueryString();
+
+    return redirect('/tools/pricing-intelligence'.$path.($query ? '?'.$query : ''), 301);
+})->where('path', '.*')->name('tools.price-monitor.redirect');
 
 Route::middleware(['auth', 'permission:tool.cdq-report'])
     ->prefix('tools/cdq-report')

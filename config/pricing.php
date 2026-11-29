@@ -13,4 +13,7 @@ return [
     // A finished scan's queue rows are only needed while it runs.
     'scan_queue_retention_days' => 14,
 
+    // Products are edited in the old app until Phase 1 (decision 2026-11-25).
+    'old_products_url' => env('PRICING_OLD_PRODUCTS_URL', 'https://tools.biosteel.com/tools/price-monitor/products'),
+
 ];

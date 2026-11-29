@@ -7,7 +7,7 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
-## 2026-11-29: Phase 2 plan approved; steps 1 and 2 (parser on real pages, price history import)
+## 2026-11-29: Phase 2 plan approved; steps 1 to 3 (parser on real pages, price history import, the ported pages)
 
 ### What changed
 - **Phase 2 plan approved** (`docs/phase-2-plan.md`, decision 2026-11-29). In summary:
@@ -144,13 +144,59 @@ Labels follow the old practice:
 ### Test status
 929 pass (parallel), and Pint is clean.
 
-### Next step
-**On the server, after the deploy:**
-1. Run `$PHP legacy:import-price-monitor`, then `$PHP compare:price-monitor`.
-2. In Admin > Scheduler, check that the two new tasks are there.
+### Verified live (Lesley's output, 2026-11-29)
+On the server, the first `legacy:import-price-monitor` copied 106 scan runs, 54,472 price checks, 3 alert recipients and 1 settings row. `compare:price-monitor` matched all four sections.
 
-**Then step 3:** the ported pages (dashboard by province, trends, CSV export, alert settings) on `price_observations`, and the near-cost alert in shadow.
-- **Watch out:** `legacy:import-platform` copies each task's enabled flag from the old app. So once step 3 registers `price-monitor:near-cost-alert`, it would be switched on here and email the old recipients. It must be kept off, or sent to Lesley only.
+### Step 3: the ported pages
+- **The tool:** Pricing Intelligence at `/tools/pricing-intelligence`, permission `tool.pricing-intelligence` (migration `2026_12_09_000003`).
+  - `/tools/price-monitor/*` redirects with its query. `/products` goes to the dashboard, which links to the old app's products page (`pricing.old_products_url`).
+  - `PlatformImporter::RENAMED_TOOLS` moves the old grants, order and active flag.
+- **Ported:**
+  - **Code:** `Categorizer` and `AlertMatcher`, unchanged apart from reading `price_observations` (a cell's status is the observation's `evaluation`).
+  - **Pages:** the dashboard, trends and alert settings controllers.
+  - **Email:** the near-cost alert command and its notification with the `price-alert` mail theme.
+  - **Scan:** `price-monitor:scan`. It writes observations with the parser's status and new fields, and ignores runs copied from the old app (a new test).
+  - **Models:** `PriceObservation` replaces `PriceCheck`. `ScanRun` gains `source` and `tier`, and the rest are copied.
+- **Pages rebuilt on the design system:**
+  - tally tiles that filter
+  - Flagged/All
+  - CSV export and copy ASINs
+  - date navigation
+  - trend charts through `themedChart`, coloured by tone; `gap` was added to `chartTheme`
+  - a drilldown
+  - a table view
+  - alert settings forms with a confirm dialog
+
+  Each page has its tutorial. The old colours map to the existing tones (bad, warn, near, gap, info, good).
+- **The scan and the near-cost alert are registered off,** and `PlatformImporter::DISABLED_UNTIL_CUTOVER` keeps them off until the `pricing` group moves.
+  - **Why the scan:** only one app may scan Amazon.ca.
+  - **Why the alert:** the old app still sends it, and the import would otherwise have switched it on here.
+  - **Plan change:** the plan said the alert would go to Lesley only in shadow; it's off instead, and "Send test" shows its content. Recorded in the plan.
+- **`compare:price-monitor`** gained "dashboard figures, every run": each run's category counts, worked out from the old app's `price_checks` and `products` and from this app's observations and products.
+- **Tests:** 46 old tests carried over:
+  - `PriceMonitorTest` 8: its 5 products-page tests wait for Phase 1
+  - `CategorizerTest` 13, unchanged
+  - `PriceMonitorAlertSettingsTest` 15
+  - `PriceMonitorNearCostAlertCommandTest` 11
+  - `PriceMonitorScanCommandTest` 5
+
+  **What changed in them:**
+  - the route and tool names
+  - `PriceCheck::create` became the `Tests\Support\PriceChecks` helper, which maps an old row the way the import does
+  - the real seeded recipients became made-up ones
+
+  New tests:
+  - the redirects
+  - the dashboard's "scanned by the old app" and the products link
+  - two scan tests
+  - the platform import keeping both tasks off and moving the grants
+  - the figures catching a change of category
+
+  The plan counted 41 tests for this step; with the near-cost alert's 11 moved here from step 7, and the 5 products tests left out, it's 46.
+- **A local mishap:** I ran `migrate:fresh --env=testing` with no `.env.testing`, so it reset the local development database (`coachwood_tools` in the Docker container). That database is disposable, and the restored old copy (`tools_db`) was untouched. It was rebuilt with `legacy:sync` from the restored copy.
+
+### Test status
+987 pass (parallel), Pint is clean, and the assets build.
 
 ## 2026-11-28: `legacy:sync` rehearsed on the server, Phase 0 signed off, every group moved
 
