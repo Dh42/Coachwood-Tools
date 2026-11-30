@@ -7,6 +7,39 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-29: sales views first server run; unknown COGS in the history grab
+
+### Verified live (Lesley's server run, counts only)
+- **`amazon:rollup-sales --all`:** 103 weeks and 26 months, 12,192 rows. 2 periods skipped (the week and month around 2024-11-28, where the daily history starts part-way).
+- **`legacy:import-geo-sales`:** 526,007 `geo_sales_current` rows. Every Geo table matches.
+- **`compare:sales-views`, weekly:** 1,595 ASIN-weeks in both, none outside 0.5%, none with sales only in the old app. The 7,828 "only here" rows were weeks the old app never had (its weekly report starts in August 2026).
+- **`compare:sales-views`, monthly:** 2,606 in both. 150 were outside 0.5%, all on shipped COGS and all in 2024-12 and 2025-01 (77 "none here", 72 "lower here", 1 "zero here").
+- **`cutover:move sales`:** refused because the compare differed. Nothing moved. Lesley had already switched off the old app's tools and tasks for this group.
+
+### Cause
+`HistoryGrabPlan`'s daily query (2024-11-28 to 2025-01-04) asked for sales but not costs, so COGS is unknown on those days. The rollup's `SUM` skipped the unknown days. That left December empty and January short.
+
+### What changed
+- **`SalesRollups`:** a sum with an unknown day in it is unknown, never short.
+  - A week with unknown COGS takes Amazon's weekly COGS from the costs family (`amazon_asin_weekly_metrics`). The history grab's `weekly.sales_costs` and the old app's NRP data have it.
+  - A month with an unknown shipped-units, COGS or ordered-revenue value takes Amazon's monthly report whole, when the report has that month.
+- **`SalesAggregationService::groupSeries`:** a period with an unknown value is a gap in the trend chart, not 0.
+- **`compare:sales-views`:** "only here" counts only periods the old app has. The note now gives the period count on each side.
+- **Tests:**
+  - `SalesRollupsTest::test_unknown_cogs_on_a_day_is_never_summed_as_none`
+  - `ImportGeoSalesTest::test_weeks_the_old_app_never_had_are_not_differences`
+  - `ReportControllerTest::test_a_period_with_unknown_cogs_is_a_gap_in_the_trend_not_zero`
+  - All three fail on the code that ran.
+
+### Test status
+1,318 tests pass on SQLite. The 21 changed tests pass on MariaDB. Pint is clean.
+
+### Open
+- **Assumed:** the weekly costs rows cover the weeks from 2024-12-01. If one is missing, that ASIN-week's COGS shows as a gap.
+
+### Next step
+Lesley deploys, then runs `amazon:rollup-sales --all`, `compare:sales-views` and `cutover:move sales`, followed by the after-move steps.
+
 ## 2026-11-29: Phase 3 batch 3, the sales views
 
 ### What changed

@@ -79,13 +79,15 @@ class SalesAggregationService
             ->where('amazon_sales_rollups.period_type', $periodType)
             ->groupBy('amazon_sales_rollups.period_start')
             ->orderBy('amazon_sales_rollups.period_start')
-            ->select('amazon_sales_rollups.period_start', DB::raw("SUM({$column}) as total"));
+            // A period with an unknown value (COGS before 2025-01-05 with no
+            // weekly figure from Amazon) is a gap in the chart, not a short total.
+            ->select('amazon_sales_rollups.period_start', DB::raw("CASE WHEN COUNT({$column}) = COUNT(*) THEN SUM({$column}) END as total"));
 
         if ($since !== null) {
             $query->where('amazon_sales_rollups.period_start', '>=', $since->toDateString());
         }
 
-        return $query->get()->mapWithKeys(fn ($row) => [
+        return $query->get()->whereNotNull('total')->mapWithKeys(fn ($row) => [
             Carbon::parse($row->period_start)->toDateString() => (float) $row->total,
         ])->all();
     }

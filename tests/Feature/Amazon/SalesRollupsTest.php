@@ -93,6 +93,36 @@ class SalesRollupsTest extends TestCase
         $this->assertSame('45 10 * * *', DB::table('scheduled_tasks')->where('command', 'amazon:rollup-sales')->value('cron_expression'));
     }
 
+    public function test_unknown_cogs_on_a_day_is_never_summed_as_none(): void
+    {
+        // The December 2024 history grab asked for sales but not costs, so
+        // COGS is unknown on those days. Summing them as nothing made the
+        // month empty or short (compare:sales-views, 2026-11-29).
+        $this->days('2026-01-01', '2026-02-28');
+        $this->days('2026-02-08', '2026-02-14', 'B0MADEUP02');
+        DB::table('amazon_asin_daily_facts')->whereIn('fact_date', ['2026-01-06', '2026-02-03', '2026-02-10'])->update(['shipped_cogs' => null]);
+
+        // Amazon's own weekly figure for one ASIN's week, and its monthly report for February only.
+        DB::table('amazon_asin_weekly_metrics')->insert(['marketplace_id' => 'A2EUQ1WTGCTBG2', 'asin' => 'B0MADEUP01', 'week_start' => '2026-02-01',
+            'week_end' => '2026-02-07', 'shipped_cogs' => 55, 'costs_observed_at' => now()]);
+        DB::table('amazon_sales_period_reports')->insert(['marketplace_id' => 'A2EUQ1WTGCTBG2', 'asin' => 'B0MADEUP01', 'period_type' => 'month',
+            'period_start' => '2026-02-01', 'period_end' => '2026-02-28', 'selling_program' => 'RETAIL', 'distributor_view' => 'MANUFACTURING',
+            'shipped_units' => 56, 'shipped_cogs' => 230, 'ordered_revenue' => 560, 'observed_at' => now()]);
+
+        $this->artisan('amazon:rollup-sales', ['--all' => true])->assertSuccessful();
+
+        $this->assertSame(55.0, (float) $this->rollup('week', '2026-02-01')->shipped_cogs, 'Amazon\'s weekly figure fills the week');
+        $this->assertNull($this->rollup('week', '2026-02-08', 'B0MADEUP02')->shipped_cogs, 'no weekly figure: unknown, not short');
+        $this->assertSame(14, (int) $this->rollup('week', '2026-02-08', 'B0MADEUP02')->shipped_units, 'the known sums stay');
+        $this->assertSame(56.0, (float) $this->rollup('week', '2026-02-15')->shipped_cogs);
+
+        $february = $this->rollup('month', '2026-02-01');
+        $this->assertSame([230.0, 'amazon_report'], [(float) $february->shipped_cogs, $february->source]);
+        $this->assertNull($this->rollup('month', '2026-02-01', 'B0MADEUP02'), 'the month is Amazon\'s report, whole');
+        $january = $this->rollup('month', '2026-01-01');
+        $this->assertSame([null, 'daily_facts', 62], [$january->shipped_cogs, $january->source, (int) $january->shipped_units]);
+    }
+
     public function test_months_before_the_daily_history_come_from_amazons_monthly_report(): void
     {
         // Daily history starts mid-January: December and January (not whole in

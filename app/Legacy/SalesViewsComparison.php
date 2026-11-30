@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
  *   facts against the old app's `amazon_vendor_sales` (Amazon's own weekly
  *   and monthly report), per ASIN and period, for every period both have.
  *   Shipped units, shipped COGS and ordered revenue (the page's three
- *   metrics) must agree within the Phase 1 gate's tolerance.
+ *   metrics) must agree within the Phase 1 gate's tolerance. Periods the
+ *   old app doesn't have (weeks before August 2026) are not differences.
  * - Geo Sales Intelligence: the copied tables. `geo_sales_current` is
  *   compared on its count, totals and a hash of its keys and values.
  */
@@ -75,9 +76,13 @@ final class SalesViewsComparison
         }
         $allZero = fn ($r) => collect(self::METRICS)->every(fn ($m) => (float) ($r->{$m} ?? 0) == 0.0);
         $onlyOld = $old->keys()->diff($new->keys())->filter(fn ($k) => ! $allZero($old[$k]))->count();
-        $onlyNew = $new->keys()->diff($old->keys())->filter(fn ($k) => ! $allZero($new[$k]))->count();
+        // Only periods the old app has: its weekly report starts in August 2026,
+        // the daily facts go back two years.
+        $oldPeriods = $old->map(fn ($r) => substr((string) $r->period_start, 0, 10))->unique()->flip();
+        $onlyNew = $new->keys()->diff($old->keys())
+            ->filter(fn ($k) => $oldPeriods->has(explode('|', (string) $k, 2)[1]) && ! $allZero($new[$k]))->count();
 
-        $note = sprintf('%d period(s), %d ASIN-periods in both, %d outside %s%%', count($periods), $matched, $outside, rtrim(rtrim(number_format($tolerance, 2), '0'), '.'));
+        $note = sprintf('%d period(s) here, %d in the old app, %d ASIN-periods in both, %d outside %s%%', count($periods), $oldPeriods->count(), $matched, $outside, rtrim(rtrim(number_format($tolerance, 2), '0'), '.'));
         if ($fields !== []) {
             $note .= ' ('.collect($fields)->map(fn ($c, $f) => "{$f}: {$c}")->implode(', ').'; '.collect($sides)->map(fn ($c, $s) => "{$s}: {$c}")->implode(', ').')';
         }

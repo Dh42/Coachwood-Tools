@@ -8,8 +8,10 @@ use App\Models\ProductGroupDimension;
 use App\Models\ProductGroupMember;
 use App\Models\Tool;
 use App\Models\User;
+use App\Services\AmazonSalesTracking\SalesAggregationService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 use Tests\Support\SalesRollupRows;
 use Tests\TestCase;
@@ -57,6 +59,16 @@ class ReportControllerTest extends TestCase
         }
 
         return $group;
+    }
+
+    public function test_a_period_with_unknown_cogs_is_a_gap_in_the_trend_not_zero(): void
+    {
+        $group = $this->seedGroupWithSales();
+        DB::table('amazon_sales_rollups')->where('period_start', '2026-08-16')->update(['shipped_cogs' => null]);
+
+        $series = app(SalesAggregationService::class)->groupSeries($group->id, 'shipped_cogs', 'week');
+
+        $this->assertSame(['2026-08-23' => 480.0], $series);
     }
 
     public function test_users_without_the_permission_are_forbidden(): void

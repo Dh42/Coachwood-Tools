@@ -149,6 +149,19 @@ class ImportGeoSalesTest extends TestCase
             ->doesntExpectOutputToContain('B0MADEUP01')->assertFailed();
     }
 
+    public function test_weeks_the_old_app_never_had_are_not_differences(): void
+    {
+        // The old app's weekly report starts in August 2026; the daily facts
+        // go back two years. Only periods the old app has are compared.
+        $this->artisan('legacy:import-geo-sales')->assertSuccessful();
+        $this->salesRow(['asin' => 'B0MADEUP01', 'period_type' => 'week', 'period_start' => '2025-01-05', 'period_end' => '2025-01-11', 'shipped_units' => 9]);
+        $this->artisan('compare:sales-views')->expectsOutputToContain('Everything matches.')->assertSuccessful();
+
+        // An ASIN with sales here in a week the old app has is still a difference.
+        $this->salesRow(['asin' => 'B0MADEUP02', 'period_type' => 'week', 'period_start' => '2026-10-04', 'period_end' => '2026-10-10', 'shipped_units' => 9]);
+        $this->artisan('compare:sales-views')->expectsOutputToContain('with sales only in the old app: 0, only here: 1')->assertFailed();
+    }
+
     public function test_the_import_stops_after_the_move_and_the_geo_pull_stays_off_until_then(): void
     {
         $this->artisan('legacy:import-geo-sales', ['--dry-run' => true])->expectsOutputToContain('Dry run')->assertSuccessful();
