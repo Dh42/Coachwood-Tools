@@ -177,7 +177,7 @@ class ForecastEngineRunTest extends TestCase
     {
         $product = $this->product('B0MADEUP01');
         $paramsId = DB::table('price_event_params')->value('id');
-        DB::table('price_events')->insert(['product_id' => $product->id, 'province_scope' => 'ALL', 'last_old_observed_at' => '2026-11-01 10:00', 'first_new_observed_at' => '2026-11-02 10:00',
+        $priceEventId = DB::table('price_events')->insertGetId(['product_id' => $product->id, 'province_scope' => 'ALL', 'last_old_observed_at' => '2026-11-01 10:00', 'first_new_observed_at' => '2026-11-02 10:00',
             'deepest_observed_at' => '2026-11-02 10:00', 'last_observed_at' => '2026-11-09 10:00', 'ended_at' => '2026-11-09 10:00', 'old_price' => 40, 'median_30d' => 40, 'new_price' => 34,
             'current_price' => 40, 'depth_pct' => 15, 'vs_30d_median_pct' => -15, 'opened_by' => 'previous', 'alert' => true, 'status' => 'closed', 'algorithm_version' => 'v1',
             'params_id' => $paramsId, 'created_at' => now(), 'updated_at' => now()]);
@@ -186,17 +186,17 @@ class ForecastEngineRunTest extends TestCase
             DB::table('price_observations')->insert(['scan_run_id' => $scan, 'product_id' => $product->id, 'province_code' => 'ON', 'observed_at' => $at, 'status' => 'ok', 'evaluation' => 'ok',
                 'price' => 40, 'coupon_text' => $i < 2 ? 'Save 10%' : null]);
         }
-        DB::table('deal_funding_asks')->insert(['asin' => 'B0MADEUP01', 'event_name' => 'Prime Big Deal Days', 'event_date' => '2027-07-08', 'deal_price' => 30, 'funding_per_unit' => 3,
+        $askId = DB::table('deal_funding_asks')->insertGetId(['asin' => 'B0MADEUP01', 'event_name' => 'Prime Big Deal Days', 'event_date' => '2027-07-08', 'deal_price' => 30, 'funding_per_unit' => 3,
             'cost_at_time' => 20, 'created_at' => now(), 'updated_at' => now()]);
         DemandEvent::create(['asin' => 'B0MADEUP01', 'event_type' => 'other', 'start_date' => '2027-01-10', 'end_date' => '2027-01-16', 'source' => 'manual', 'note' => 'Made-up launch']);
 
         $this->artisan('forecast:sync-demand-events')->assertSuccessful();
 
         $events = DemandEvent::orderBy('id')->get()->keyBy('source_ref');
-        $this->assertSame(15.0, $events['price_event:1']->depth_pct);
-        $this->assertSame('2026-11-09', $events['price_event:1']->end_date->toDateString());
+        $this->assertSame(15.0, $events['price_event:'.$priceEventId]->depth_pct);
+        $this->assertSame('2026-11-09', $events['price_event:'.$priceEventId]->end_date->toDateString());
         $this->assertSame('coupon', $events['badge:coupon:'.$product->id.':2026-11-15']->event_type);
-        $this->assertSame('prime_day', $events['deal_funding:1']->event_type);
+        $this->assertSame('prime_day', $events['deal_funding:'.$askId]->event_type);
         $this->assertSame(4, DemandEvent::count());
 
         DB::table('deal_funding_asks')->delete();

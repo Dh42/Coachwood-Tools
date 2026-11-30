@@ -7,6 +7,12 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-30: batch 5 CI fix
+
+- **What changed:** the event sync test expected the price event and Deal Funding ask to have id 1. On the CI MariaDB leg, ids keep counting after earlier tests roll back, so the test now uses the inserted ids. A test bug only; the app code is unchanged.
+- **Tests:** full suite passes in parallel on SQLite and on MariaDB, 1474 tests.
+- **Next step:** Lesley commits and pushes; once CI passes, run the batch 5 server steps below.
+
 ## 2026-11-30: Phase 3 batch 5, the new forecast engine
 
 ### What changed
