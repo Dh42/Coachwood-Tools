@@ -8,6 +8,7 @@ use App\Http\Controllers\Tools\DataFoundation\CatalogReconciliationController;
 use App\Http\Controllers\Tools\DataFoundation\DataReliabilityController;
 use App\Http\Controllers\Tools\DealFundingController;
 use App\Http\Controllers\Tools\FeedbackController;
+use App\Http\Controllers\Tools\ForecastAccuracyLabController;
 use App\Http\Controllers\Tools\GeoSalesController;
 use App\Http\Controllers\Tools\ImageManagerController;
 use App\Http\Controllers\Tools\Listings\SellerListingController;
@@ -347,4 +348,17 @@ Route::middleware(['auth', 'permission:tool.stock-forecast'])
         Route::get('/', [StockForecastController::class, 'index'])->name('index');
         Route::post('/query-inventory-batch', [StockForecastController::class, 'queryInventoryBatch'])->name('query-inventory-batch');
         Route::post('/cin7-params', [StockForecastController::class, 'updateCin7Params'])->name('cin7-params.update');
+    });
+
+// Phase 3, batch 5: the forecast engine's Accuracy Lab (decision 2026-11-30).
+Route::middleware(['auth', 'permission:tool.forecast-accuracy-lab'])
+    ->prefix('tools/forecast-accuracy-lab')
+    ->name('tools.forecast-accuracy-lab.')
+    ->group(function () {
+        Route::get('/', [ForecastAccuracyLabController::class, 'index'])->name('index');
+        Route::post('/live-model', [ForecastAccuracyLabController::class, 'setLiveModel'])->name('live-model');
+        Route::post('/events', [ForecastAccuracyLabController::class, 'storeEvent'])->name('events.store');
+        Route::post('/events/{event}/delete', [ForecastAccuracyLabController::class, 'destroyEvent'])->name('events.destroy');
+        Route::post('/events/{event}/confirm', [ForecastAccuracyLabController::class, 'confirmEvent'])->name('events.confirm');
+        Route::get('/supply.{format}', [ForecastAccuracyLabController::class, 'exportSupply'])->name('supply');
     });

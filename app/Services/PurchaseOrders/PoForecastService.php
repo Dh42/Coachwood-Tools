@@ -3,6 +3,8 @@
 namespace App\Services\PurchaseOrders;
 
 use App\Forecast\ForecastInputs;
+use App\Models\ForecastParams;
+use App\Models\ForecastRun;
 use App\Models\PoBulkBuyScenario;
 use App\Models\PoCoverageTarget;
 use App\Models\PoForecastParams;
@@ -370,6 +372,8 @@ class PoForecastService
         string $replenishmentWeekday,
         array $holidays,
         Collection $velocityModifiers,
+        ?array $weeklyDemand = null,
+        int $casePack = 1,
     ): array {
         if ($weeklyVelocity <= 0) {
             return [];
@@ -411,7 +415,10 @@ class PoForecastService
         for ($offset = 1; $offset <= $horizonDays; $offset++) {
             $day = $start->copy()->addDays($offset);
             $date = $day->format('Y-m-d');
-            $effectiveVelocity = $this->effectiveVelocity($weeklyVelocity, $velocityModifiers, $date);
+            // Change 4: the live demand model's forecast for the week, where there is one.
+            $base = $weeklyDemand === null ? $weeklyVelocity
+                : ($weeklyDemand[$day->copy()->subDays($day->dayOfWeek)->format('Y-m-d')] ?? $weeklyVelocity);
+            $effectiveVelocity = $this->effectiveVelocity($base, $velocityModifiers, $date);
 
             if (isset($incoming[$date])) {
                 $onHand += $incoming[$date];
@@ -436,6 +443,10 @@ class PoForecastService
 
             if ($position / $effectiveVelocity < $coverageTargetWeeks) {
                 $orderUnits = max(0, $coverageTargetWeeks * $effectiveVelocity - $position);
+                // Change 5: rounded up to the case pack.
+                if ($orderUnits > 0 && $casePack > 1) {
+                    $orderUnits = ceil($orderUnits / $casePack) * $casePack;
+                }
                 if ($orderUnits > 0) {
                     $events[] = ['date' => $date, 'units' => (int) round($orderUnits)];
                     $position += $orderUnits;
@@ -445,6 +456,31 @@ class PoForecastService
         }
 
         return $events;
+    }
+
+    /**
+     * Spec 9.3 change 4: the live demand model's latest run, weekly units per
+     * ASIN, for the corrected simulator. Null while flat90 is live (the flat
+     * velocity is then the demand) or before the live model has a clean run.
+     *
+     * @return array<string, array<string, float>>|null ASIN => week start => units
+     */
+    public function liveDemand(): ?array
+    {
+        $model = ForecastParams::current()->live_model_key;
+        if ($model === 'flat90') {
+            return null;
+        }
+        $run = ForecastRun::where('model_key', $model)->where('status', 'ok')->orderByDesc('origin_date')->orderByDesc('id')->first();
+        if ($run === null) {
+            return null;
+        }
+        $out = [];
+        foreach (DB::table('forecast_result_weeks')->where('run_id', $run->id)->get(['asin', 'week_start', 'mean_units']) as $w) {
+            $out[$w->asin][substr((string) $w->week_start, 0, 10)] = (float) $w->mean_units;
+        }
+
+        return $out;
     }
 
     /**
@@ -502,12 +538,17 @@ class PoForecastService
 
         $openPos = [];
         $leadTimes = [];
+        $demand = null;
+        $casePacks = [];
         if ($corrected) {
             $todayStr = $today->toDateString();
             foreach ($this->inputs->openOrderArrivals((int) $params->open_po_arrival_days) as $asin => $arrivals) {
                 $openPos[$asin] = array_values(array_filter($arrivals, fn (array $a) => $a['date'] >= $todayStr));
             }
             $leadTimes = $this->inputs->vendorLeadTimeDays($today->subDays(28), $today);
+            $demand = $this->liveDemand();
+            $casePacks = DB::table('product_case_pack_history')->where('effective_from', '<=', $today->toDateString())
+                ->orderBy('effective_from')->orderBy('id')->pluck('case_pack', 'asin')->map(fn ($c) => (int) $c)->all();
         }
 
         $rangeWidthFrac = (float) $params->range_width_pct / 100;
@@ -555,7 +596,8 @@ class PoForecastService
 
             $todayEffectiveVelocity = $this->effectiveVelocity($velocity, $modifiers, $today->toDateString());
             if ($corrected) {
-                $events = $this->simulateCorrectedForecast($inv, $openPos[$asin] ?? [], $velocity, $coverage['weeks'], $bulkEvents, $today, $horizonDays, $overstock['days'], $leadTime, $replenishmentWeekday, $holidays, $modifiers);
+                $events = $this->simulateCorrectedForecast($inv, $openPos[$asin] ?? [], $velocity, $coverage['weeks'], $bulkEvents, $today, $horizonDays, $overstock['days'], $leadTime, $replenishmentWeekday, $holidays, $modifiers,
+                    $demand === null ? null : ($demand[$asin] ?? null), max(1, $casePacks[$asin] ?? 1));
                 $startingUnits = $inv + $openPoUnits;
             } else {
                 $events = $this->simulateAlgorithmicForecast($inv, $velocity, $coverage['weeks'], $bulkEvents, $today, $horizonDays, $overstock['days'], $replenishmentWeekday, $holidays, $modifiers);

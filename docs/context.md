@@ -7,6 +7,38 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-30: Phase 3 batch 5, the new forecast engine
+
+### What changed
+- **Scope:** Lesley's four answers ("2026-11-30: Phase 3 batch 5" in `docs/decisions.md`):
+  - demand events are automatic plus optional entry
+  - nobody confirms anything until a model is live
+  - an admin switches the live model once it passes every gate
+  - the supply export is a download
+- **Built:** `App\Forecast\Engine`, the Forecast Accuracy Lab (`/tools/forecast-accuracy-lab`), and three tasks: `forecast:sync-demand-events` (daily 11:05), `forecast:backtest` (Mondays 11:10) and `forecast:run` (Mondays 11:20). All run in shadow; `flat90` stays live. See `docs/phase-3-batch-5-plan.md` for what's built and the `[A]` assumptions.
+- **Corrected PO simulator:** reads the live demand model's weekly forecast and rounds orders up to the case pack (spec 9.3 changes 4 and 5). While `flat90` is live, nothing changes.
+- **Migrations:** `2026_12_15_000001` (eight tables) and `000002` (the first `forecast_params` row, the tool and the three tasks, switched on).
+
+### Test status
+- The full suite passes, including 21 new tests. The forecast tests also pass on MariaDB. Pint is clean and the assets build.
+
+### Verified locally (made-up data)
+- **Under 256M:** 200 products and 2 years of daily sales. `forecast:backtest` took 16 s with a peak of 86 MB; `forecast:run` took 1.2 s.
+- **Headless Chrome:** every tab at 1440 and 390 px, with no JS errors and no overflow. Servers stopped by PID; ports closed.
+
+### Assumed or open
+- **Availability:** Amazon's out-of-stock rate only reaches back about 8 weeks, so most history has no availability figure and is kept as sold (`[A]` 1). Expect `low_confidence` on many ASINs until a few months of figures exist.
+- **Server history depth:** the backtest needs 52 complete weeks before its first origin, and the daily facts' depth on the server decides how many origins there are.
+- **Question:** who should hear when a model passes every gate? For now the Lab shows it and nobody is emailed.
+
+### Next step
+Lesley deploys, then on the server:
+- `forecast:sync-demand-events`
+- `forecast:backtest`
+- `forecast:run`
+
+Paste the outputs, then look at the Lab. Nothing switches until a model passes every gate and an admin chooses it.
+
 ## 2026-11-30: forecast tools, first server run
 
 ### What happened (verified live, counts only)
@@ -33,8 +65,10 @@ Labels follow the old practice:
 ### Test status
 - `ImportForecastTest`: 6 pass, including a test for a lost chunk and an empty inventory figure. Full suite passes. Pint clean.
 
+- **Moved (verified live, Lesley):** `cutover:move forecast` passed its compares, and the forecast tools now run here. The PO compare output wasn't pasted, so which chunk the old run of 11-16 lost isn't recorded.
+
 ### Next step
-Lesley deploys and reruns `compare:forecast`. If PO matches under one reading, run `cutover:move forecast`.
+Batch 5: the new forecast engine in shadow, the Forecast Accuracy Lab and the supply export (spec 9.1, 9.5 to 9.7). Questions about team workflow are asked first.
 
 ## 2026-11-29: Phase 3 batch 4, the forecast tools
 

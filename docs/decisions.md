@@ -2,6 +2,17 @@
 
 Each entry records a decision that replaces or adds to a default in `docs/build-spec.md`. Where this file and the spec differ, this file wins. Newest first.
 
+## 2026-11-30: Phase 3 batch 5, the new forecast engine
+
+Lesley, answering four questions before batch 5 was built.
+
+| Topic | Decision | Replaces |
+| --- | --- | --- |
+| Where demand events come from (spec 9.1 steps 1 and 5) | **Automatic, plus optional entry.** Pricing Intelligence's price events and coupon or deal badges, and Deal Funding's event dates, are filled in automatically. A page lets anyone add a planned event such as Prime Day; nobody has to | Spec 6: `demand_events` filled from manual reason codes and Deal Funding |
+| Who confirms a large planned event (spec 9.1 step 5) | **Nobody until a demand model is live.** Shadow runs use unconfirmed events, marked. Once a model is live, its runs leave out a large unconfirmed event, and the events page asks for confirmation | Spec 9.1: "large events need a person to confirm" |
+| How a model that passes the gates (spec 9.7) goes live | **An admin switches it** on the Forecast Accuracy Lab, with a reason, and can switch back. It's offered only when every gate passes. Switching back to `flat90` is always allowed | |
+| Supply export (spec 9.5) | **Download from the page,** CSV or XLSX. No email | |
+
 ## 2026-11-29: Phase 3 batch 4 scope (the forecast tools)
 
 Lesley, answering four questions before batch 4 was planned.

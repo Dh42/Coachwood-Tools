@@ -445,6 +445,14 @@ Phase 3, batch 4 (`docs/phase-3-batch-4-plan.md`): the old app's forecast tools,
 - **Marketplace Forecast:** wraps PO Forecasting's live run. Amazon's forecast comes from Phase 1's daily `amazon_forecast_vintages`, a week split by day across months. Sales-In includes bulk-buy units, with algorithmic, bulk and total shown per month, and its run is saved by `po:forecast-run`, not when someone opens the page.
 - **Stock Forecast:** `stock-forecast:run` (daily 11:15 UTC) walks each active product's on-hand inventory forward against Amazon's open POs, which `amazon:ingest open-purchase-orders` pulls daily at 10:50 (New and Acknowledged, created in the last 180 days, replaced each pull).
 
+### Forecast Accuracy Lab and the new forecast engine (`/tools/forecast-accuracy-lab`)
+
+Phase 3, batch 5 (`docs/phase-3-batch-5-plan.md`; decisions 2026-11-30). The new demand models (spec 9.1) run in shadow beside `flat90`, the current trailing 90-day average, and replace it only when one passes every gate (spec 9.7) and an admin switches it on the Lab. Everything reads this app's tables; nothing writes outside.
+- **Code:** `App\Forecast\Engine`. `HistoryLoader` builds weekly sales, availability, families and events; `DemandEngine` cleans and fits the seven models (`flat90`, `b13`, `e13`, `damped`, `seasonal_naive`, `amazon_mean`, `blend`); `Backtester` and `PoScorer` score them (spec 9.6); `Gates`; `ForecastRunner`; `SupplyExport`; `DemandEventSync`. Every assumption is a `forecast_params` column, versioned.
+- **Tasks:** `forecast:sync-demand-events` (daily 11:05 UTC), `forecast:backtest` (Mondays 11:10), `forecast:run` (Mondays 11:20). `po:forecast-run` at 11:30 then feeds the live model's weekly forecast, and case packs, to the corrected simulator (spec 9.3 changes 4 and 5); while `flat90` is live the flat velocity is the demand.
+- **Demand events:** filled from Pricing Intelligence's price events and coupon or deal badges, and Deal Funding's asks. Anyone with access can add a planned event on the Lab. A large unconfirmed one is left out of the live model's runs once a model other than `flat90` is live.
+- **Supply export:** CSV or XLSX from the Lab: Amazon wholesale units per ASIN per month, mean, low and high, from the latest live PO forecast run, with the model and run on the first row (spec 9.5).
+
 ### Shared product lists
 
 `products` (Vendor Central, .ca), its product groups, case packs and catalog attributes, and `sc_products` (Seller Central, US) are copies of the old app's tables. `legacy:import-products` mirrors them, IDs included, and runs daily at 00:30 UTC as the "Products Sync From Old App" task.
