@@ -1643,10 +1643,16 @@
     }
 }
 
-/* Net PPM Monitor: the watchlist's signal badges wrap inside their column
-   instead of pushing the table past the card. */
+/* A table cell of long status badges (Net PPM watchlist signals, Geo Sales'
+   regional read): the badges wrap inside the column instead of pushing the
+   table past its card. */
 @layer components {
-    .table td.ppm-signals .tone {
+    .table td.wrap-badges {
+        white-space: normal;
+        min-width: 15rem;
+    }
+
+    .table td.wrap-badges .tone {
         white-space: normal;
     }
 }

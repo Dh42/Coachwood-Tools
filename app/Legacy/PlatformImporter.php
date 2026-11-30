@@ -369,7 +369,9 @@ final class PlatformImporter
     }
 
     /** Commands that stay disabled here whatever the old app says (plan section 2, rule 6). */
-    public const DISABLED_UNTIL_CUTOVER = ['asp:backfill', 'price-monitor:scan', 'price-monitor:near-cost-alert'];
+    public const DISABLED_UNTIL_CUTOVER = ['asp:backfill', 'price-monitor:scan', 'price-monitor:near-cost-alert',
+        // Phase 3 batch 3: until the sales group moves, the old app pulls and legacy:import-geo-sales copies.
+        'geo:snapshot'];
 
     /**
      * Command => the schedule it keeps here until cutover, whatever the old
@@ -381,6 +383,8 @@ final class PlatformImporter
         'listings:audit-run' => '30 8 * * *',
         // Runs after this app's PO pull (10:40), not the old app's po:snapshot (06:00). Phase 3 batch 1.
         'po:classify' => '0 11 * * *',
+        // After this app's Monday weekly pulls, not the old app's Sunday 00:00. Phase 3 batch 3.
+        'geo:snapshot' => '0 13 * * 1',
     ];
 
     private function importScheduledTasks(): void

@@ -1,11 +1,14 @@
 <?php
 
+use App\Http\Controllers\Tools\AmazonSalesTracking\GroupManagementController;
+use App\Http\Controllers\Tools\AmazonSalesTracking\ReportController as AmazonSalesReportController;
 use App\Http\Controllers\Tools\AspTrackerController;
 use App\Http\Controllers\Tools\CdqReportController;
 use App\Http\Controllers\Tools\DataFoundation\CatalogReconciliationController;
 use App\Http\Controllers\Tools\DataFoundation\DataReliabilityController;
 use App\Http\Controllers\Tools\DealFundingController;
 use App\Http\Controllers\Tools\FeedbackController;
+use App\Http\Controllers\Tools\GeoSalesController;
 use App\Http\Controllers\Tools\ImageManagerController;
 use App\Http\Controllers\Tools\Listings\SellerListingController;
 use App\Http\Controllers\Tools\Listings\VendorListingController;
@@ -272,4 +275,27 @@ Route::middleware(['auth', 'permission:tool.deal-funding'])
         Route::post('/asks', [DealFundingController::class, 'storeAsk'])->name('asks.store');
         Route::post('/asks/import', [DealFundingController::class, 'importAgreement'])->name('asks.import');
         Route::delete('/asks/{ask}', [DealFundingController::class, 'destroyAsk'])->name('asks.destroy');
+    });
+
+// Phase 3, batch 3: the sales views.
+Route::middleware(['auth', 'permission:tool.geo-sales'])
+    ->get('tools/geo-sales', [GeoSalesController::class, 'index'])
+    ->name('tools.geo-sales.index');
+
+Route::middleware(['auth', 'permission:tool.amazon-sales-tracking'])
+    ->prefix('tools/amazon-sales-tracking')
+    ->name('tools.amazon-sales-tracking.')
+    ->group(function () {
+        Route::get('/', [AmazonSalesReportController::class, 'index'])->name('index');
+
+        Route::get('/groups', [GroupManagementController::class, 'index'])->name('groups.index');
+        Route::post('/groups/dimensions', [GroupManagementController::class, 'storeDimension'])->name('groups.dimensions.store');
+        Route::post('/groups', [GroupManagementController::class, 'storeGroup'])->name('groups.store');
+        Route::get('/groups/{group}', [GroupManagementController::class, 'show'])->name('groups.show');
+        Route::put('/groups/{group}', [GroupManagementController::class, 'update'])->name('groups.update');
+        Route::delete('/groups/{group}', [GroupManagementController::class, 'destroy'])->name('groups.destroy');
+        Route::post('/groups/{group}/members', [GroupManagementController::class, 'addMembers'])->name('groups.members.add');
+        Route::delete('/groups/{group}/members/{asin}', [GroupManagementController::class, 'removeMember'])->name('groups.members.remove');
+
+        Route::get('/products', [GroupManagementController::class, 'products'])->name('products.index');
     });

@@ -119,7 +119,7 @@
                             {{ $grams($r['grams_per_dollar']) }}
                             @if ($r['ship_weight_g'] !== null)<div class="muted text-xs">{{ __(':g g ship weight', ['g' => number_format($r['ship_weight_g'])]) }}</div>@endif
                         </td>
-                        <td class="whitespace-normal ppm-signals" style="min-width: 15rem" data-value="{{ count($r['flags']) }}">
+                        <td class="wrap-badges" data-value="{{ count($r['flags']) }}">
                             <div class="flex flex-wrap gap-1">
                                 @if ($r['below_cost_and_cost_increase_overlap'])
                                     <x-status-badge tone="bad">{{ __('Below cost with a cost increase in flight') }}</x-status-badge>

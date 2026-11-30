@@ -8,7 +8,7 @@ Lesley: "yes, use those signals and lets start batch 2", answering whether the t
 
 | Topic | Decision | Replaces |
 | --- | --- | --- |
-| Open price event, ship-weight cost proxy | Each puts a product on the CRaP watchlist, like the old flags. The ship-weight one fires at or above a versioned grams-per-dollar-of-ASP threshold (`ppm_watchlist_params`, 100 to start) | Spec 12.5 named the signals but not whether they add products |
+| Open price event, ship-weight cost proxy | Each puts a product on the CRaP watchlist, like the old flags. The ship-weight one fires at or above a versioned grams-per-dollar-of-ASP threshold (`ppm_watchlist_params`, 100 to start). Confirmed after the local check showed the open price drop adding 49 of 71 products: "yes, keep it"; 100 g/$: "that should work" | Spec 12.5 named the signals but not whether they add products |
 | Net Realized Price's actual deduction rates (spec 12.5) | Wait for remittance data (Phase 4, Deductions Tracker) | |
 
 ## 2026-11-29: PO Checker keeps the uploaded forecast

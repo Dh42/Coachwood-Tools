@@ -1,6 +1,6 @@
 # Phase 3, batch 2: the margin tools
 
-Status: **built in one pass, 2026-11-29** (Lesley: "yes, use those signals and lets start batch 2"). Phase 3 is built in four batches: PO tools, margin, sales views, forecast. Each batch moves from the old app when it's done.
+Status: **built in one pass and moved, 2026-11-29** (Lesley: "yes, use those signals and lets start batch 2"). Phase 3 is built in four batches: PO tools, margin, sales views, forecast. Each batch moves from the old app when it's done.
 
 ## What is built
 
@@ -46,7 +46,7 @@ The threshold is versioned and edited on the Parameters tab. It starts at 100 g/
 - **Actual deduction rates beside the rate boxes** (spec 12.5): needs remittance data, Phase 4.
 - **Promotion actuals feeding Deal Funding** (spec 12.2): Phase 4.
 
-## Questions for Lesley
+## Questions, answered 2026-11-29
 
-1. Is 100 g per dollar of ASP the right starting point for "heavy for its price"? It can be changed on the Parameters tab at any time.
-2. On the restored copy, an open price drop puts 49 products on the watchlist. Keep it as a signal that adds products, or show it only on products already flagged?
+1. 100 g per dollar of ASP is the starting threshold for "heavy for its price" (Lesley: "that should work").
+2. An open price drop keeps putting products on the watchlist (Lesley: "yes, keep it").

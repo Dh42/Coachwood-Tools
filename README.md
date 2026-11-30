@@ -432,6 +432,12 @@ Phase 3, batch 2 (`docs/phase-3-batch-2-plan.md`): the old app's margin tools, p
 - **Deal Funding:** unit-weighted ASP and the 15/20/25% funding guide. The 30-day low and agreement imports read Price Monitor's scans (`price_observations`).
 - **Cost changes:** the watchlist's "cost increase in flight" reads the old Marketplace Forecast's log, copied daily by `legacy:import-cost-changes` until batch 4.
 
+### Amazon Sales Trends and Geo Sales Intelligence (`/tools/amazon-sales-tracking`, `/tools/geo-sales`)
+
+Phase 3, batch 3 (`docs/phase-3-batch-3-plan.md`): the old app's sales views, ported with their tests.
+- **Sales Trends** reads `amazon_sales_rollups`: weekly (Sunday to Saturday) and monthly totals per ASIN that `amazon:rollup-sales` builds from the daily facts at 10:45 UTC. A period appears once every day in it has been pulled. Months before the daily history come from Amazon's monthly report. Product groups are edited on its Groups page.
+- **Geo Sales** keeps its own tables. Until the `sales` group moves they are copied from the old app; after it, `geo:snapshot` pulls them on Mondays at 13:00 UTC, in Canadian dollars (found issue 45). Availability comes from Pricing Intelligence's latest scan, leaving out pages that couldn't be read.
+
 ### Shared product lists
 
 `products` (Vendor Central, .ca), its product groups, case packs and catalog attributes, and `sc_products` (Seller Central, US) are copies of the old app's tables. `legacy:import-products` mirrors them, IDs included, and runs daily at 00:30 UTC as the "Products Sync From Old App" task.
@@ -660,6 +666,22 @@ $PHP legacy:import-margin
 $PHP legacy:import-cost-changes
 $PHP compare:margin
 $PHP cutover:move margin   # leave the old app's nrp:snapshot on (its VC Birdseye needs it)
+```
+
+### `legacy:import-geo-sales`, `amazon:rollup-sales` and `compare:sales-views` (Phase 3, batch 3)
+
+- **Import:** copies Geo Sales' lookups, seasonality index and `geo_sales_current`, IDs preserved, daily at 11:05 UTC until the `sales` group moves. The current table is copied by pull time: the first run copies about half a million rows, later runs only the latest pull.
+- **Rollups:** `amazon:rollup-sales` rebuilds the last 10 weeks and two months; `--all` rebuilds everything.
+- **Compare:** checks the weekly and monthly rollups against the old app's `amazon_vendor_sales` per ASIN and period within 0.5%, and hashes every copied Geo table. Counts, hashes and percentages only.
+- **Local check:** the first Geo import took 58 s and 88 MB under 256M; everything matched.
+
+```bash
+$PHP amazon:rollup-sales --all
+$PHP legacy:import-geo-sales
+$PHP compare:sales-views
+$PHP cutover:move sales
+$PHP geo:backfill country_province --restart   # after the move: history again in CAD
+$PHP geo:backfill province_city 2025-01-01 1 --restart   # one month per request keeps each document small
 ```
 
 ## Moving tools from the old app

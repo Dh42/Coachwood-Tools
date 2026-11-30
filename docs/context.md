@@ -7,6 +7,49 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-29: Phase 3 batch 3, the sales views
+
+### What changed
+Plan and record: `docs/phase-3-batch-3-plan.md`.
+- **Ported:** Amazon Sales Trends (reports and group management) and Geo Sales Intelligence (page, `geo:snapshot`, `geo:backfill`, `geo:repair-normalization`), with their tests. Two subagents restyled the pages in parallel.
+- **Sales Trends data:** `amazon:rollup-sales` (daily 10:45) builds `amazon_sales_rollups`, weekly and monthly totals from the daily facts, only for periods whose every day is usable in the ledger. Months before the daily history come from Amazon's monthly report. Replaces the old `amazon:vendor-sales-sync`.
+- **Geo data:** its own tables, as the old app's. `legacy:import-geo-sales` (daily 11:05) copies them until the `sales` group moves, `geo_sales_current` by pull time. `geo:snapshot` is registered off and kept off by the platform import until the move.
+- **Found issue 45:** Geo's Data Kiosk query never asked for CAD, so every stored revenue figure is US dollars. Fixed; revenue is labelled with its currency and hidden when a range has both. `geo:backfill --restart` re-pulls the history in CAD after the move.
+- **Found issue 46:** the Phase 1 copies of the product group tables have no foreign keys, so deleting a group would have left its members. Deleting a group now deletes them.
+- **B.3 in Geo:** availability leaves out blocked and failed pages.
+- **Shared CSS:** `.table td.wrap-badges` lets long status badges wrap in their column (Net PPM watchlist, Geo's read column).
+- **Tests:** several ported fixtures used 11-character ASINs or over-long keys, which SQLite accepts and MariaDB rejects; shortened.
+
+### Test status
+- 1,315 tests pass on SQLite; the 60 batch 3 tests pass on local MariaDB. Pint is clean, `npm run build` succeeds.
+
+### Verified locally (restored copy, counts only)
+- Geo import: 519,154 rows, 58 s, 88 MB under 256M; a second run copied 17,193 rows in 2.5 s. Every Geo table matches.
+- Sales Trends: no daily facts on the local copy, so only the months from Amazon's report could be checked: 3,121 ASIN-months over 26 months, all match. Weekly totals are first checked on the server.
+- Pages checked in headless Chrome at 1440 and 390 px: no script errors, no sideways page scroll.
+
+### Assumed
+- Sales Trends reads rollups of daily facts (spec 7.2), not Amazon's report; if the server comparison doesn't reconcile, switching to Amazon's report is a one-line change.
+- Geo pulls Mondays 13:00 UTC after the move.
+
+### Next step
+Lesley pushes, then on the server: `amazon:rollup-sales --all`, `legacy:import-geo-sales`, `compare:sales-views`, and if it matches, `cutover:move sales`, then the two CAD backfills.
+
+## 2026-11-29: Margin tools moved
+
+### Verified live (Lesley's server run)
+Lesley pushed and ran `legacy:import-margin`, `legacy:import-cost-changes`, `compare:margin` and `cutover:move margin`: "all looks correct". The margin tools now run here.
+
+### Answered
+- The open price drop keeps putting products on the watchlist ("yes, keep it").
+- 100 g/$ stays as the heavy-for-price threshold ("that should work").
+
+Recorded in `docs/decisions.md` and the batch 2 plan. No code changed; tests unchanged (1,255 passing).
+
+### Next step
+- Lesley switches off `legacy:import-margin` in Admin > Scheduler here; `legacy:import-cost-changes` stays on until batch 4.
+- Phase 3 batch 3: the sales views (Geo Sales, Sales Trends).
+
 ## 2026-11-29: Phase 3 batch 2, the margin tools
 
 ### What changed

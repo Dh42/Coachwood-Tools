@@ -136,6 +136,22 @@ return [
                 'Cost changes are still logged in the old app\'s Marketplace Forecast until batch 4; the Net PPM watchlist here picks them up the next morning.',
             ],
         ],
+        // Phase 3, batch 3. Sales Trends has nothing to copy: it reads this
+        // app's rollups of the daily facts, and its product groups moved with
+        // products. Geo Sales is copied until this moves, then pulled here.
+        'sales' => [
+            'label' => 'Amazon Sales Trends and Geo Sales Intelligence',
+            'tools' => ['amazon-sales-tracking', 'geo-sales'],
+            'imports' => ['legacy:import-geo-sales'],
+            'compares' => ['compare:sales-views'],
+            'task_prefixes' => ['geo:', 'legacy:import-geo-sales'],
+            'after_move' => [
+                'In Admin > Scheduler here, switch off legacy:import-geo-sales (it refuses after the move) and switch on geo:snapshot (Mondays 13:00 UTC).',
+                'In the old app, switch off geo:snapshot: only one app needs to pull regional sales.',
+                'Run `geo:backfill country_province --restart` and then `geo:backfill province_city 2025-01-01 1 --restart` (one month per request) to pull the history again in Canadian dollars (found issue 45). Until both finish, revenue on Geo Sales shows as "mixed" and is hidden.',
+                'Product groups are edited only here now (Amazon Sales Trends > Groups).',
+            ],
+        ],
         // Phase 2. Moves at the end of Phase 3, when the old tools that read
         // price_checks have been rebuilt (decision 2026-11-29). Until then the
         // old app scans Amazon.ca and legacy:import-price-monitor copies it hourly.
