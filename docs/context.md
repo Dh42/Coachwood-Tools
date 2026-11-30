@@ -7,6 +7,37 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-29: Phase 3 batch 2, the margin tools
+
+### What changed
+Plan and record: `docs/phase-3-batch-2-plan.md`.
+- **Ported:** Net Realized Price, Net PPM Monitor and Amazon ASP & Deal Funding, with their services, models and tests. Three subagents restyled the pages in parallel, one per page.
+- **Data:** the tools read Phase 1's weekly costs through a new `amazon_weekly_costs` view with the old `nrp_cost_current` column names. The old `nrp:snapshot` pull isn't ported. Below-cost and cost-change state comes from `App\Services\Ppm\CostWatchlist`, a port of the two old Marketplace Forecast methods, reading `price_observations` and `product_cost_changes`.
+- **New (spec 12.5, decision 2026-11-29):** two CRaP watchlist signals that put a product on the list: an open all-provinces price drop, and ship weight per dollar of ASP at or above a versioned threshold (`ppm_watchlist_params`, 100 g/$), editable on the Parameters tab.
+- **Found issue 43:** the watchlist's declining flag used a fixed 20%; it now uses the decline setting, like the alerts.
+- **Found issue 44:** picking a product in the bulk-buy calculator never reached the server; fixed.
+- **Import and comparison:** `legacy:import-margin` (10:55), `legacy:import-cost-changes` (10:57, runs until batch 4), and `compare:margin` (table hashes, plus 13-week weekly cost totals per ASIN within 0.5%). Cutover group `margin`.
+- **Platform CSS:** a form field in a flex row can now shrink below its widest select option, so long product names no longer push forms past the card.
+
+### Test status
+- 1,255 tests pass on SQLite, and Pint is clean. `npm run build` succeeds.
+- The 76 batch 2 tests also pass on local MariaDB (a disposable `coachwood_tools_test`). One ported test assumed ids start at 1, which MariaDB doesn't guarantee after a rollback; fixed in the test.
+
+### Verified locally (restored copy, counts only)
+- Migrations ran on the local dev database. Both imports and `compare:margin` matched everything, 114 ASINs, under a second and 68 MB under 256M.
+- The three pages were checked in headless Chrome at 1440 and 390 px: no script errors and no sideways scrolling once the field and badge fixes were in.
+
+### Assumed
+- The "Stale" badge on all three pages appears when the latest week ended more than 17 days ago.
+- The 100 g/$ starting threshold.
+
+### Open questions
+- Is 100 g/$ the right starting point?
+- An open price drop puts 49 of 71 watchlist products on the list on the copy. Keep it as a signal that adds products?
+
+### Next step
+Lesley pushes, then on the server: `legacy:import-margin`, `legacy:import-cost-changes`, `compare:margin`, and if it matches, `cutover:move margin`. Then switch off `legacy:import-margin` in the scheduler here. Leave the old app's `nrp:snapshot` on.
+
 ## 2026-11-29: PO tools moved; stored-forecast change dropped
 
 ### Verified live (Lesley's server run)

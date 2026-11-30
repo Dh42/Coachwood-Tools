@@ -553,6 +553,8 @@
         color: var(--text);
         font: var(--weight-medium) var(--text-sm) var(--font-sans);
         min-width: 0;
+        /* A select is as wide as its longest option; never wider than its box. */
+        max-width: 100%;
     }
 
     .input::placeholder {
@@ -563,6 +565,8 @@
         display: flex;
         flex-direction: column;
         gap: var(--space-1);
+        /* Lets a field in a flex row shrink below its widest select option. */
+        min-width: 0;
     }
 
     .field > span,
@@ -1636,5 +1640,13 @@
     .pm-table td.pm-cell {
         color: var(--tone);
         font-weight: var(--weight-semibold);
+    }
+}
+
+/* Net PPM Monitor: the watchlist's signal badges wrap inside their column
+   instead of pushing the table past the card. */
+@layer components {
+    .table td.ppm-signals .tone {
+        white-space: normal;
     }
 }

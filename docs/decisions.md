@@ -2,6 +2,15 @@
 
 Each entry records a decision that replaces or adds to a default in `docs/build-spec.md`. Where this file and the spec differ, this file wins. Newest first.
 
+## 2026-11-29: Net PPM watchlist signals
+
+Lesley: "yes, use those signals and lets start batch 2", answering whether the two new signals from spec 12.5 should put a product on the CRaP watchlist or only show as flags.
+
+| Topic | Decision | Replaces |
+| --- | --- | --- |
+| Open price event, ship-weight cost proxy | Each puts a product on the CRaP watchlist, like the old flags. The ship-weight one fires at or above a versioned grams-per-dollar-of-ASP threshold (`ppm_watchlist_params`, 100 to start) | Spec 12.5 named the signals but not whether they add products |
+| Net Realized Price's actual deduction rates (spec 12.5) | Wait for remittance data (Phase 4, Deductions Tracker) | |
+
 ## 2026-11-29: PO Checker keeps the uploaded forecast
 
 Decided by Lesley: "That was never asked for, that is not how our team works."

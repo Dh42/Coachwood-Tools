@@ -424,6 +424,14 @@ Phase 3, batch 1 (`docs/phase-3-batch-1-plan.md`): the old app's PO tools, porte
   - **Exports:** the accepted file for Amazon, the Cin7 CSV and the updated forecast file. Nothing is sent anywhere.
   - **Price drops:** each SKU card shows the Amazon.ca price drop the PO follows, if any.
 
+### Net Realized Price, Net PPM Monitor and Deal Funding (`/tools/net-realized-price`, `/tools/ppm-monitor`, `/tools/deal-funding`)
+
+Phase 3, batch 2 (`docs/phase-3-batch-2-plan.md`): the old app's margin tools, ported with their tests. They read Phase 1's weekly costs through the `amazon_weekly_costs` view (the old `nrp_cost_current` columns), so the old app's own `nrp:snapshot` pull isn't needed here.
+- **Net Realized Price:** what Amazon pays per unit after contra-COGS, against the five deduction rate boxes, with the buy-type split and the bulk-buy calculator.
+- **Net PPM Monitor:** Amazon's own margin. The CRaP watchlist also lists a product with an open all-provinces Amazon.ca price drop, or one heavy for its price: ship weight per dollar of ASP at or above the threshold on the Parameters tab (100 g/$ to start). Ship weights come from the unit specs on Catalog Reconciliation.
+- **Deal Funding:** unit-weighted ASP and the 15/20/25% funding guide. The 30-day low and agreement imports read Price Monitor's scans (`price_observations`).
+- **Cost changes:** the watchlist's "cost increase in flight" reads the old Marketplace Forecast's log, copied daily by `legacy:import-cost-changes` until batch 4.
+
 ### Shared product lists
 
 `products` (Vendor Central, .ca), its product groups, case packs and catalog attributes, and `sc_products` (Seller Central, US) are copies of the old app's tables. `legacy:import-products` mirrors them, IDs included, and runs daily at 00:30 UTC as the "Products Sync From Old App" task.
@@ -639,6 +647,19 @@ $PHP compare:amazon-data            # --weeks=8 by default
 $PHP legacy:import-purchase-orders
 $PHP compare:purchase-orders
 $PHP cutover:move purchase-orders   # leave the old app's po:snapshot and po:classify on (its PO Forecasting needs them)
+```
+
+### `legacy:import-margin`, `legacy:import-cost-changes` and `compare:margin` (Phase 3, batch 2)
+
+- **Import:** `legacy:import-margin` copies the margin tools' own tables, IDs preserved: deduction rates and settings, PPM settings and cost scenarios, and Deal Funding asks. It runs daily at 10:55 UTC until the `margin` group moves, then refuses. `legacy:import-cost-changes` copies `product_cost_changes` at 10:57 and keeps running until Marketplace Forecast moves (batch 4).
+- **Compare:** hashes every copied table, then checks each ASIN's weekly cost totals over the last 13 settled weeks (units, revenue, shipped COGS, contra-COGS, sales discount) against the old app's `nrp_cost_current`, within the Phase 1 gate's 0.5%. The tools' calculations are unchanged, so equal inputs give equal figures. It prints counts, hashes and percentages only.
+- **Local check:** both imports and the comparison took under a second and 68 MB under 256M; everything matched, 114 ASINs.
+
+```bash
+$PHP legacy:import-margin
+$PHP legacy:import-cost-changes
+$PHP compare:margin
+$PHP cutover:move margin   # leave the old app's nrp:snapshot on (its VC Birdseye needs it)
 ```
 
 ## Moving tools from the old app

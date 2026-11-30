@@ -120,6 +120,22 @@ return [
                 'Check that CIN7_API_KEY and CIN7_BRANCH_ID are in this app\'s .env, then check one PO in PO Checker.',
             ],
         ],
+        // Phase 3, batch 2. The old app keeps nrp:snapshot on: its VC Birdseye
+        // (Phase 4) still reads nrp_cost_current. legacy:import-cost-changes
+        // is not part of this group: it runs until Marketplace Forecast moves.
+        'margin' => [
+            'label' => 'Net Realized Price, Net PPM Monitor and Deal Funding',
+            'tools' => ['net-realized-price', 'ppm-monitor', 'deal-funding'],
+            'imports' => ['legacy:import-margin', 'legacy:import-cost-changes'],
+            'compares' => ['compare:margin'],
+            'task_prefixes' => ['legacy:import-margin'],
+            'after_move' => [
+                'In Admin > Scheduler here, switch off legacy:import-margin: it refuses after the move, so each run would fail and email admins. Leave legacy:import-cost-changes on until Marketplace Forecast moves (batch 4).',
+                'In the old app, leave nrp:snapshot switched on: its VC Birdseye still reads it.',
+                'Deduction rates, PPM settings, cost scenarios and funding asks are now edited only here. Tell the people who use them.',
+                'Cost changes are still logged in the old app\'s Marketplace Forecast until batch 4; the Net PPM watchlist here picks them up the next morning.',
+            ],
+        ],
         // Phase 2. Moves at the end of Phase 3, when the old tools that read
         // price_checks have been rebuilt (decision 2026-11-29). Until then the
         // old app scans Amazon.ca and legacy:import-price-monitor copies it hourly.

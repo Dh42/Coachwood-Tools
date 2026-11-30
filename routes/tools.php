@@ -4,13 +4,16 @@ use App\Http\Controllers\Tools\AspTrackerController;
 use App\Http\Controllers\Tools\CdqReportController;
 use App\Http\Controllers\Tools\DataFoundation\CatalogReconciliationController;
 use App\Http\Controllers\Tools\DataFoundation\DataReliabilityController;
+use App\Http\Controllers\Tools\DealFundingController;
 use App\Http\Controllers\Tools\FeedbackController;
 use App\Http\Controllers\Tools\ImageManagerController;
 use App\Http\Controllers\Tools\Listings\SellerListingController;
 use App\Http\Controllers\Tools\Listings\VendorListingController;
+use App\Http\Controllers\Tools\NrpController;
 use App\Http\Controllers\Tools\PoCheckerController;
 use App\Http\Controllers\Tools\PoClassificationController;
 use App\Http\Controllers\Tools\PoStatsController;
+use App\Http\Controllers\Tools\PpmController;
 use App\Http\Controllers\Tools\PriceMonitor\AlertSettingsController as PriceMonitorAlertSettingsController;
 use App\Http\Controllers\Tools\PriceMonitor\DashboardController as PriceMonitorDashboardController;
 use App\Http\Controllers\Tools\PriceMonitor\PriceEventController;
@@ -235,4 +238,38 @@ Route::middleware(['auth', 'permission:tool.po-classification'])
     ->group(function () {
         Route::get('/', [PoClassificationController::class, 'index'])->name('index');
         Route::post('/override', [PoClassificationController::class, 'setOverride'])->name('override');
+    });
+
+// Phase 3, batch 2: the margin tools.
+Route::middleware(['auth', 'permission:tool.net-realized-price'])
+    ->prefix('tools/net-realized-price')
+    ->name('tools.net-realized-price.')
+    ->group(function () {
+        Route::get('/', [NrpController::class, 'index'])->name('index');
+        Route::get('/export-csv', [NrpController::class, 'exportCsv'])->name('export-csv');
+        Route::post('/rates', [NrpController::class, 'updateRates'])->name('rates.update');
+        Route::post('/params', [NrpController::class, 'updateParams'])->name('params.update');
+        Route::post('/products/{product:asin}/cogs', [NrpController::class, 'updateCogs'])->name('cogs.update');
+    });
+
+Route::middleware(['auth', 'permission:tool.ppm-monitor'])
+    ->prefix('tools/ppm-monitor')
+    ->name('tools.ppm-monitor.')
+    ->group(function () {
+        Route::get('/', [PpmController::class, 'index'])->name('index');
+        Route::post('/params', [PpmController::class, 'updateParams'])->name('params.update');
+        Route::post('/watchlist-params', [PpmController::class, 'updateWatchlistParams'])->name('watchlist-params.update');
+        Route::post('/cost-scenarios', [PpmController::class, 'storeCostScenario'])->name('cost-scenarios.store');
+        Route::post('/cost-scenarios/{costScenario}', [PpmController::class, 'destroyCostScenario'])->name('cost-scenarios.destroy');
+    });
+
+Route::middleware(['auth', 'permission:tool.deal-funding'])
+    ->prefix('tools/deal-funding')
+    ->name('tools.deal-funding.')
+    ->group(function () {
+        Route::get('/', [DealFundingController::class, 'index'])->name('index');
+        Route::get('/export.csv', [DealFundingController::class, 'exportCsv'])->name('export-csv');
+        Route::post('/asks', [DealFundingController::class, 'storeAsk'])->name('asks.store');
+        Route::post('/asks/import', [DealFundingController::class, 'importAgreement'])->name('asks.import');
+        Route::delete('/asks/{ask}', [DealFundingController::class, 'destroyAsk'])->name('asks.destroy');
     });
