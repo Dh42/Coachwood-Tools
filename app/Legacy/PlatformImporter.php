@@ -371,7 +371,9 @@ final class PlatformImporter
     /** Commands that stay disabled here whatever the old app says (plan section 2, rule 6). */
     public const DISABLED_UNTIL_CUTOVER = ['asp:backfill', 'price-monitor:scan', 'price-monitor:near-cost-alert',
         // Phase 3 batch 3: until the sales group moves, the old app pulls and legacy:import-geo-sales copies.
-        'geo:snapshot'];
+        'geo:snapshot',
+        // Phase 3 batch 4: until the forecast group moves, the old app runs them and legacy:import-forecast copies the runs.
+        'po:forecast-run', 'stock-forecast:run'];
 
     /**
      * Command => the schedule it keeps here until cutover, whatever the old
@@ -385,6 +387,9 @@ final class PlatformImporter
         'po:classify' => '0 11 * * *',
         // After this app's Monday weekly pulls, not the old app's Sunday 00:00. Phase 3 batch 3.
         'geo:snapshot' => '0 13 * * 1',
+        // After this app's daily pulls (10:00 to 10:50) and the open-PO pull. Phase 3 batch 4.
+        'po:forecast-run' => '30 11 * * 1',
+        'stock-forecast:run' => '15 11 * * *',
     ];
 
     private function importScheduledTasks(): void

@@ -4,6 +4,7 @@ namespace App\Amazon\Ingestion;
 
 use App\Amazon\Ingestion\Sources\AmazonForecast;
 use App\Amazon\Ingestion\Sources\DataKioskDaily;
+use App\Amazon\Ingestion\Sources\OpenPurchaseOrders;
 use App\Amazon\Ingestion\Sources\PurchaseOrders;
 use App\Amazon\Ingestion\Sources\VendorInventoryDaily;
 use App\Amazon\Ingestion\Sources\VendorSalesDaily;
@@ -20,6 +21,7 @@ final class SourceRegistry
         VendorSalesDaily::class,
         VendorInventoryDaily::class,
         PurchaseOrders::class,
+        OpenPurchaseOrders::class,
         AmazonForecast::class,
         VendorSalesWeekly::class,
         WeeklyCosts::class,
@@ -33,6 +35,7 @@ final class SourceRegistry
         'sales_daily' => 26,
         'inventory_daily' => 26,
         'purchase_orders' => 26,
+        'open_purchase_orders' => 26,
         'forecast' => 26,
         'sales_weekly_report' => 7 * 24 + 2,
         'weekly_costs' => 7 * 24 + 2,
@@ -45,6 +48,7 @@ final class SourceRegistry
         'sales_daily' => 'Daily sales',
         'inventory_daily' => 'Daily inventory',
         'purchase_orders' => 'Purchase orders',
+        'open_purchase_orders' => 'Open purchase orders',
         'forecast' => "Amazon's forecast",
         'sales_weekly_report' => "Amazon's weekly sales report",
         'weekly_costs' => 'Weekly costs and net PPM',

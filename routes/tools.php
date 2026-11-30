@@ -12,9 +12,11 @@ use App\Http\Controllers\Tools\GeoSalesController;
 use App\Http\Controllers\Tools\ImageManagerController;
 use App\Http\Controllers\Tools\Listings\SellerListingController;
 use App\Http\Controllers\Tools\Listings\VendorListingController;
+use App\Http\Controllers\Tools\MarketplaceForecastController;
 use App\Http\Controllers\Tools\NrpController;
 use App\Http\Controllers\Tools\PoCheckerController;
 use App\Http\Controllers\Tools\PoClassificationController;
+use App\Http\Controllers\Tools\PoForecastController;
 use App\Http\Controllers\Tools\PoStatsController;
 use App\Http\Controllers\Tools\PpmController;
 use App\Http\Controllers\Tools\PriceMonitor\AlertSettingsController as PriceMonitorAlertSettingsController;
@@ -22,6 +24,7 @@ use App\Http\Controllers\Tools\PriceMonitor\DashboardController as PriceMonitorD
 use App\Http\Controllers\Tools\PriceMonitor\PriceEventController;
 use App\Http\Controllers\Tools\PriceMonitor\TrendController as PriceMonitorTrendController;
 use App\Http\Controllers\Tools\ProductController;
+use App\Http\Controllers\Tools\StockForecastController;
 use App\Http\Controllers\Tools\StockoutController;
 use App\Http\Controllers\Tools\TeamAppStatsController;
 use App\Http\Controllers\Tools\TeamSponsorshipController;
@@ -298,4 +301,50 @@ Route::middleware(['auth', 'permission:tool.amazon-sales-tracking'])
         Route::delete('/groups/{group}/members/{asin}', [GroupManagementController::class, 'removeMember'])->name('groups.members.remove');
 
         Route::get('/products', [GroupManagementController::class, 'products'])->name('products.index');
+    });
+
+// Phase 3, batch 4: the forecast tools.
+Route::middleware(['auth', 'permission:tool.po-forecasting'])
+    ->prefix('tools/po-forecasting')
+    ->name('tools.po-forecasting.')
+    ->group(function () {
+        Route::get('/', [PoForecastController::class, 'index'])->name('index');
+        Route::get('/export', [PoForecastController::class, 'export'])->name('export');
+        Route::post('/coverage-override', [PoForecastController::class, 'coverageOverride'])->name('coverage-override');
+        Route::post('/overstock-override', [PoForecastController::class, 'overstockOverride'])->name('overstock-override');
+        Route::post('/velocity-modifiers', [PoForecastController::class, 'addVelocityModifier'])->name('velocity-modifiers.add');
+        Route::post('/velocity-modifiers/{velocityModifier}/remove', [PoForecastController::class, 'removeVelocityModifier'])->name('velocity-modifiers.remove');
+        Route::post('/month-overrides', [PoForecastController::class, 'addMonthOverride'])->name('month-overrides.add');
+        Route::post('/month-overrides/{monthOverride}/clear', [PoForecastController::class, 'clearMonthOverride'])->name('month-overrides.clear');
+        Route::post('/bulk-buy-scenarios', [PoForecastController::class, 'addBulkBuyScenario'])->name('bulk-buy-scenarios.add');
+        Route::post('/bulk-buy-scenarios/{bulkBuyScenario}/remove', [PoForecastController::class, 'removeBulkBuyScenario'])->name('bulk-buy-scenarios.remove');
+        // The corrected simulator (spec 9.3), in shadow until switched here (decision 2026-11-29).
+        Route::post('/simulator', [PoForecastController::class, 'setSimulator'])->name('simulator');
+    });
+
+Route::middleware(['auth', 'permission:tool.marketplace-forecast'])
+    ->prefix('tools/marketplace-forecast')
+    ->name('tools.marketplace-forecast.')
+    ->group(function () {
+        Route::get('/', [MarketplaceForecastController::class, 'index'])->name('index');
+        Route::get('/export', [MarketplaceForecastController::class, 'exportSalesIn'])->name('export');
+        Route::post('/adjustments', [MarketplaceForecastController::class, 'addAdjustment'])->name('adjustments.add');
+        Route::post('/adjustments/{adjustment}/deactivate', [MarketplaceForecastController::class, 'deactivateAdjustment'])->name('adjustments.deactivate');
+        Route::post('/ramps', [MarketplaceForecastController::class, 'setRamp'])->name('ramps.set');
+        Route::post('/ramps/{ramp}/remove', [MarketplaceForecastController::class, 'removeRamp'])->name('ramps.remove');
+        Route::post('/cost-changes', [MarketplaceForecastController::class, 'addCostChange'])->name('cost-changes.add');
+        Route::post('/cost-changes/{costChange}/deactivate', [MarketplaceForecastController::class, 'deactivateCostChange'])->name('cost-changes.deactivate');
+        Route::post('/derive-ramp-profiles', [MarketplaceForecastController::class, 'deriveRampProfiles'])->name('derive-ramp-profiles');
+        Route::post('/eol/run-detection', [MarketplaceForecastController::class, 'runEolDetection'])->name('eol.run-detection');
+        Route::post('/eol/review', [MarketplaceForecastController::class, 'reviewEol'])->name('eol.review');
+        Route::post('/bulk-buy/opt-in', [MarketplaceForecastController::class, 'bulkBuyOptIn'])->name('bulk-buy.opt-in');
+    });
+
+Route::middleware(['auth', 'permission:tool.stock-forecast'])
+    ->prefix('tools/stock-forecast')
+    ->name('tools.stock-forecast.')
+    ->group(function () {
+        Route::get('/', [StockForecastController::class, 'index'])->name('index');
+        Route::post('/query-inventory-batch', [StockForecastController::class, 'queryInventoryBatch'])->name('query-inventory-batch');
+        Route::post('/cin7-params', [StockForecastController::class, 'updateCin7Params'])->name('cin7-params.update');
     });

@@ -7,6 +7,63 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-29: Phase 3 batch 4, the forecast tools
+
+### What changed
+- **Scope:** Lesley's four answers ("Phase 3 batch 4 scope" in `docs/decisions.md`):
+  - the corrected PO simulator runs in shadow
+  - Sales-In includes bulk buys, with the split shown
+  - Stock Forecast moves as is
+  - the new forecast engine waits for batch 5
+- **The tools:** PO Forecasting, Marketplace Forecast and Stock Forecast are ported with their tests. They read this app's data through `App\Forecast\ForecastInputs` and pull nothing from Amazon. See `docs/phase-3-batch-4-plan.md`.
+- **New `amazon:ingest open-purchase-orders`** (daily 10:50): Amazon's currently open POs for Stock Forecast, replaced each pull. The daily PO snapshot only re-reads 14 days, so its older POs never show as closed.
+- **New `legacy:import-forecast` and `compare:forecast`,** and the cutover group `forecast`. `legacy:import-cost-changes` now stops when this group moves.
+- **`po:forecast-run` saves Marketplace Forecast's Sales-In run** (B.1). Before the move, `po:forecast-run` and `stock-forecast:run` stay off here (`PlatformImporter::DISABLED_UNTIL_CUTOVER`), shifted to after this app's pulls.
+- **Found issue 47:** a -100% velocity modifier crashed the PO forecast run. Fixed, with a test.
+- **Found issue 48, verified on the restored copy (counts only):** the old app saved forecast runs whose inventory pull had failed.
+  - 2 of the last 6 PO forecast runs and 7 of the last 30 Stock Forecast runs had no inventory for any product.
+  - That includes every Stock Forecast run from 2026-11-20 to 11-24.
+  - Here, such a run saves nothing and fails, and the compare skips those old runs.
+
+### Test status
+- 1,452 tests pass on SQLite.
+- The 180 forecast, open-PO, platform and margin tests also pass on MariaDB.
+- Pint is clean and the assets build.
+
+### Verified locally
+- **Restored copy, counts only:** `legacy:import-forecast` took 7 s and 79 MB under 256M, and every copied table matches. The recomputed checks can't run locally because there are no daily facts.
+- **Headless Chrome:** the three pages at 1440 and 390 px, every tab, with no JS errors and no page overflow. Row expand clicked on PO Forecasting and Marketplace Forecast. Servers stopped by PID; ports closed.
+
+### Assumed or open
+- **Possible old double-count:** reading the old code, its 13-day sales chunks may have counted edge days twice, making PO velocity 6 days high and Stock Forecast averages about 10% high. `compare:forecast` reports which reading the old figures match. This app counts each day once. Log it as a found issue if the server run confirms it.
+- **Daily inventory feed:** if this app's feed has gaps as the old app's did, the new runs will refuse and email admins. Check that Daily inventory is green on Data Reliability.
+- **Questions:** in `docs/phase-3-batch-4-plan.md`: the 21-day lead time fallback, and who receives the Sales-In export.
+
+### Next step
+Lesley deploys, then runs:
+- `amazon:ingest open-purchase-orders`
+- `legacy:import-forecast`
+- `compare:forecast`
+
+and pastes the compare output. If it matches, run `cutover:move forecast` and the after-move steps. Then batch 5.
+
+## 2026-11-29: sales views moved
+
+### Verified live (Lesley's server run, counts only)
+- **`amazon:rollup-sales --all`:** 103 weeks and 26 months, 12,263 rows.
+- **`compare:sales-views`:** everything matches.
+  - Weekly: 15 old-app weeks, 1,595 ASIN-weeks in both, none outside 0.5%.
+  - Monthly: 26 months, 2,677 ASIN-months in both, none outside 0.5%.
+  - All Geo tables match.
+- **`cutover:move sales`:** done. Amazon Sales Trends and Geo Sales Intelligence now run here, and product groups are edited only here.
+- **Geo backfills in CAD:** both finished in full.
+  - `country_province` refreshed 77,839 rows and `province_city` 448,168.
+  - Together that is 526,007, the same as the copied table, so every copied key appears to have been replaced. Rows are keyed on `dedup_key`, which leaves out the currency.
+  - **Verified live:** the currency count shows only CAD.
+
+### Next step
+- Then Phase 3 batch 4 (forecast).
+
 ## 2026-11-29: sales views first server run; unknown COGS in the history grab
 
 ### Verified live (Lesley's server run, counts only)

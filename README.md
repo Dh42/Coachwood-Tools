@@ -438,6 +438,13 @@ Phase 3, batch 3 (`docs/phase-3-batch-3-plan.md`): the old app's sales views, po
 - **Sales Trends** reads `amazon_sales_rollups`: weekly (Sunday to Saturday) and monthly totals per ASIN that `amazon:rollup-sales` builds from the daily facts at 10:45 UTC. A period appears once every day in it has been pulled. Months before the daily history come from Amazon's monthly report. Product groups are edited on its Groups page.
 - **Geo Sales** keeps its own tables. Until the `sales` group moves they are copied from the old app; after it, `geo:snapshot` pulls them on Mondays at 13:00 UTC, in Canadian dollars (found issue 45). Availability comes from Pricing Intelligence's latest scan, leaving out pages that couldn't be read.
 
+### PO Forecasting, Marketplace Forecast and Stock Forecast (`/tools/po-forecasting`, `/tools/marketplace-forecast`, `/tools/stock-forecast`)
+
+Phase 3, batch 4 (`docs/phase-3-batch-4-plan.md`): the old app's forecast tools, ported with their tests. They read this app's data through `App\Forecast\ForecastInputs` and pull nothing from Amazon. A run refuses when a sales day it needs is missing (B.1).
+- **PO Forecasting:** `po:forecast-run` (Mondays 11:30 UTC) simulates the predicted algorithmic reorders from the daily sales, the daily inventory and the classified PO history. The corrected simulator (spec 9.3: open POs in the starting position, a lead time before a predicted order arrives, the overstock check at every reorder date) runs beside it in shadow; compare the two on the Shadow tab, and switch there (decision 2026-11-29).
+- **Marketplace Forecast:** wraps PO Forecasting's live run. Amazon's forecast comes from Phase 1's daily `amazon_forecast_vintages`, a week split by day across months. Sales-In includes bulk-buy units, with algorithmic, bulk and total shown per month, and its run is saved by `po:forecast-run`, not when someone opens the page.
+- **Stock Forecast:** `stock-forecast:run` (daily 11:15 UTC) walks each active product's on-hand inventory forward against Amazon's open POs, which `amazon:ingest open-purchase-orders` pulls daily at 10:50 (New and Acknowledged, created in the last 180 days, replaced each pull).
+
 ### Shared product lists
 
 `products` (Vendor Central, .ca), its product groups, case packs and catalog attributes, and `sc_products` (Seller Central, US) are copies of the old app's tables. `legacy:import-products` mirrors them, IDs included, and runs daily at 00:30 UTC as the "Products Sync From Old App" task.
@@ -657,7 +664,7 @@ $PHP cutover:move purchase-orders   # leave the old app's po:snapshot and po:cla
 
 ### `legacy:import-margin`, `legacy:import-cost-changes` and `compare:margin` (Phase 3, batch 2)
 
-- **Import:** `legacy:import-margin` copies the margin tools' own tables, IDs preserved: deduction rates and settings, PPM settings and cost scenarios, and Deal Funding asks. It runs daily at 10:55 UTC until the `margin` group moves, then refuses. `legacy:import-cost-changes` copies `product_cost_changes` at 10:57 and keeps running until Marketplace Forecast moves (batch 4).
+- **Import:** `legacy:import-margin` copies the margin tools' own tables, IDs preserved: deduction rates and settings, PPM settings and cost scenarios, and Deal Funding asks. It runs daily at 10:55 UTC until the `margin` group moves, then refuses. `legacy:import-cost-changes` copies `product_cost_changes` at 10:57 until the `forecast` group moves (batch 4).
 - **Compare:** hashes every copied table, then checks each ASIN's weekly cost totals over the last 13 settled weeks (units, revenue, shipped COGS, contra-COGS, sales discount) against the old app's `nrp_cost_current`, within the Phase 1 gate's 0.5%. The tools' calculations are unchanged, so equal inputs give equal figures. It prints counts, hashes and percentages only.
 - **Local check:** both imports and the comparison took under a second and 68 MB under 256M; everything matched, 114 ASINs.
 
@@ -682,6 +689,20 @@ $PHP compare:sales-views
 $PHP cutover:move sales
 $PHP geo:backfill country_province --restart   # after the move: history again in CAD
 $PHP geo:backfill province_city 2025-01-01 1 --restart   # one month per request keeps each document small
+```
+
+### `legacy:import-forecast`, `amazon:ingest open-purchase-orders` and `compare:forecast` (Phase 3, batch 4)
+
+- **Import:** copies the forecast tools' settings, overrides, scenarios, adjustments, ramps, end-of-life queue and run history, IDs preserved, daily at 11:10 UTC until the `forecast` group moves. `legacy:import-cost-changes` stops at the same move.
+- **Open POs:** `amazon:ingest open-purchase-orders` (10:50) keeps Amazon's currently open POs for Stock Forecast.
+- **Compare:** hashes every copied table, then reruns PO Forecasting and Stock Forecast here for the old app's latest usable run and checks the inputs per ASIN. It says which reading of the old sales window the old figures match. Counts, hashes and percentages only.
+- **Local check:** the import took 7 s and 79 MB under 256M; every table matched.
+
+```bash
+$PHP amazon:ingest open-purchase-orders
+$PHP legacy:import-forecast
+$PHP compare:forecast
+$PHP cutover:move forecast   # leave the old app's forecast runs and PO pulls on (its VC Birdseye needs them)
 ```
 
 ## Moving tools from the old app

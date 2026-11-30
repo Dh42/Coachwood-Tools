@@ -2,6 +2,17 @@
 
 Each entry records a decision that replaces or adds to a default in `docs/build-spec.md`. Where this file and the spec differ, this file wins. Newest first.
 
+## 2026-11-29: Phase 3 batch 4 scope (the forecast tools)
+
+Lesley, answering four questions before batch 4 was planned.
+
+| Topic | Decision | Replaces |
+| --- | --- | --- |
+| PO Forecasting's simulator fixes (spec 9.3 changes 1–3: inventory position, lead-time pipeline, overstock check at every reorder date) | **Shadow first.** The tool moves with today's numbers; the corrected simulator runs beside it and is switched on only after Lesley compares them | Spec 9.3: the corrected simulator is the live path |
+| Marketplace Forecast's Sales-In export | **Fixed, with the split shown.** Bulk-buy units are included, a week crossing a month end is split by day, and the algorithmic, bulk and total columns are shown separately | Old export: approved value only, week assigned to the month it starts in |
+| Stock Forecast | **Moves as is**, reading this app's data. The spec 9.4 walk-forward waits for the new engine | Spec 9.4 |
+| New forecast engine, Forecast Accuracy Lab, supply export (spec 9.1, 9.5–9.7) | **A separate batch 5**, after the three existing tools have moved | Spec section 13, Phase 3 deliverables in one go |
+
 ## 2026-11-29: Net PPM watchlist signals
 
 Lesley: "yes, use those signals and lets start batch 2", answering whether the two new signals from spec 12.5 should put a product on the CRaP watchlist or only show as flags.

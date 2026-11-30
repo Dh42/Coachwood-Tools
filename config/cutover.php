@@ -122,7 +122,7 @@ return [
         ],
         // Phase 3, batch 2. The old app keeps nrp:snapshot on: its VC Birdseye
         // (Phase 4) still reads nrp_cost_current. legacy:import-cost-changes
-        // is not part of this group: it runs until Marketplace Forecast moves.
+        // ran with this group's move and belongs to the forecast group now.
         'margin' => [
             'label' => 'Net Realized Price, Net PPM Monitor and Deal Funding',
             'tools' => ['net-realized-price', 'ppm-monitor', 'deal-funding'],
@@ -150,6 +150,23 @@ return [
                 'In the old app, switch off geo:snapshot: only one app needs to pull regional sales.',
                 'Run `geo:backfill country_province --restart` and then `geo:backfill province_city 2025-01-01 1 --restart` (one month per request) to pull the history again in Canadian dollars (found issue 45). Until both finish, revenue on Geo Sales shows as "mixed" and is hidden.',
                 'Product groups are edited only here now (Amazon Sales Trends > Groups).',
+            ],
+        ],
+        // Phase 3, batch 4. The old app keeps po:forecast-run, stock-forecast:run,
+        // po:snapshot and po:classify on: its VC Birdseye (Phase 4) reads them.
+        // The forecast runs here read this app's data and pull nothing.
+        'forecast' => [
+            'label' => 'PO Forecasting, Marketplace Forecast and Stock Forecast',
+            'tools' => ['po-forecasting', 'marketplace-forecast', 'stock-forecast'],
+            'imports' => ['legacy:import-forecast', 'legacy:import-cost-changes'],
+            'compares' => ['compare:forecast'],
+            'task_prefixes' => ['po:forecast-run', 'stock-forecast:', 'legacy:import-forecast', 'legacy:import-cost-changes'],
+            'after_move' => [
+                'In Admin > Scheduler here, switch off legacy:import-forecast and legacy:import-cost-changes (they refuse after the move), and switch on po:forecast-run and stock-forecast:run.',
+                'In the old app, leave po:forecast-run, stock-forecast:run, po:snapshot and po:classify switched on: its VC Birdseye still reads them until Phase 4. Its mkt:snapshot can be switched off: this app pulls Amazon\'s forecast daily.',
+                'Coverage targets, velocity modifiers, month overrides, bulk-buy scenarios, Marketplace adjustments, ramps, cost changes and the end-of-life queue are now edited only here. Tell the people who use them.',
+                'The corrected PO simulator runs in shadow with each PO forecast run. Compare it on PO Forecasting > Shadow before switching (decision 2026-11-29).',
+                'The Sales-In export now includes bulk-buy units, with algorithmic, bulk and total columns per month. Tell whoever receives it.',
             ],
         ],
         // Phase 2. Moves at the end of Phase 3, when the old tools that read
