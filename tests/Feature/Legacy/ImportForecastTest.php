@@ -142,8 +142,33 @@ class ImportForecastTest extends TestCase
 
         // Inventory that differs is a difference, named by count only.
         DB::table('amazon_asin_daily_facts')->where('fact_date', $day->subDays(3)->toDateString())->update(['sellable_on_hand_units' => 41]);
-        $this->artisan('compare:forecast')->expectsOutputToContain('differing: inventory 1')
+        $this->artisan('compare:forecast')->expectsOutputToContain('inventory matching the old app, freshest to: 3 days ago 0')
             ->doesntExpectOutputToContain('B0MADEUP01')->assertFailed();
+    }
+
+    public function test_the_po_compare_finds_the_old_runs_double_counted_edges_and_unreported_days(): void
+    {
+        // Found issue 49. The old run of 2026-11-23 pulled live, when Amazon had
+        // reported only to 4 days before: 2 units a day over the 87 reported
+        // days, plus the six chunk-edge days counted twice, over 90 days:
+        // (174 + 12) / 90 * 7 = 14.47 a week, and the inventory of 4 days before.
+        $day = CarbonImmutable::parse('2026-11-23');
+        $this->classificationParams();
+        $this->salesDays('B0MADEUP01', $day->subDays(90), $day->subDay(), 2);
+        $this->salesCoverage($day->subDays(90), $day->subDay());
+        $this->inventoryOn('B0MADEUP01', $day->subDays(4), 40);
+        $this->inventoryOn('B0MADEUP01', $day->subDays(3), 45);
+        DB::connection('legacy')->table('stock_forecast')->delete();
+        DB::connection('legacy')->table('po_forecast_results')->update(['baseline_weekly_velocity' => 14.47]);
+        $this->artisan('legacy:import-forecast')->assertSuccessful();
+
+        $this->assertSame(0, Artisan::call('compare:forecast'));
+        $output = Artisan::output();
+        $this->assertStringContainsString('this app (to yesterday, each day once) 0', $output);
+        $this->assertStringContainsString('old, edges twice, last 0 day(s) unreported 0', $output);
+        $this->assertStringContainsString('old, edges twice, last 3 day(s) unreported 1', $output);
+        $this->assertStringContainsString('freshest to: 3 days ago 0, 4 days ago 1', $output);
+        $this->assertStringContainsString('Everything matches.', $output);
     }
 
     public function test_a_recompute_with_missing_data_fails_the_compare(): void
@@ -172,8 +197,10 @@ class ImportForecastTest extends TestCase
             'period_start' => '2026-11-29', 'period_end' => '2026-11-29', 'expected_grain' => 'SNAPSHOT', 'status' => 'complete', 'published_at' => now()->subHour()]);
         $this->artisan('legacy:import-forecast')->assertSuccessful();
 
-        $this->artisan('compare:forecast')
-            ->expectsOutputToContain('average daily sales matching the old app: this app (30 days to 3 days ago) 0, old, end day left out 0, old, chunk edges counted twice 1')
-            ->expectsOutputToContain('Everything matches.')->assertSuccessful();
+        $this->assertSame(0, Artisan::call('compare:forecast'));
+        $output = Artisan::output();
+        $this->assertStringContainsString('average daily sales matching the old app: this app (30 days to 3 days ago) 0, old, end day left out 0, old, chunk edges counted twice 1', $output);
+        $this->assertStringContainsString('; with the old averages: risk ', $output);
+        $this->assertStringContainsString('Everything matches.', $output);
     }
 }

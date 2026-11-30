@@ -41,7 +41,7 @@ The Shadow tab compares the latest live and shadow runs per ASIN, and switches t
 - **Copied tables:** every one, hashed.
 - **PO Forecasting:** the current simulator is rerun here for the day of the old app's latest run that forecast anything. It checks weekly velocity and inventory per ASIN. Rows added for active products with no sales (B.1) are counted apart.
 - **Stock Forecast:** rerun here for the old app's latest run with any inventory. It checks average daily sales, inventory and next PO per product, with risk and stock-out date differences counted.
-- **Possible old double-count:** reading the old code, its 13-day sales chunks may have counted the days at chunk edges twice. That would be 6 extra days in PO velocity, and Stock Forecast averages about 10% high. Each check says which reading the old figures match, so the server run settles it. This app counts each day once.
+- **Old double-count (found issue 49):** the old 13-day sales chunks counted the days at chunk edges twice. The server run of 2026-11-30 confirmed it for Stock Forecast (averages about 10% high). For PO the readings also leave out the 0 to 3 days Amazon hadn't reported at the old run. This app counts each day once.
 
 **After the move:**
 - **Here:** switch off `legacy:import-forecast` and `legacy:import-cost-changes`, and switch on `po:forecast-run` and `stock-forecast:run`.

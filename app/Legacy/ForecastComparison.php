@@ -41,10 +41,11 @@ final class ForecastComparison
     /**
      * PO Forecasting's current simulator run here for the day of the old
      * app's latest run, per ASIN: weekly velocity and inventory (the inputs)
-     * and the predicted units (the result). The old 13-day chunks may have
-     * counted six days twice (read from code, not run), so velocity is also
-     * checked against that reading. Rows this app adds for active products
-     * the old run left out (B.1) are counted apart.
+     * and the predicted units (the result). The old 13-day chunks counted
+     * the days at chunk edges twice (found issue 49), and the old run pulled
+     * live, so its last days may not have been reported yet: velocity and
+     * inventory are checked under each reading. Rows this app adds for
+     * active products the old run left out (B.1) are counted apart.
      *
      * @return array<string, mixed>
      */
@@ -71,19 +72,37 @@ final class ForecastComparison
         $new = collect($computed->rows);
         $window = (int) $computed->params->velocity_window_days;
 
-        // The old chunks: [-90, -77], [-77, -64] ... [-12, 0], each end day included.
+        // The old chunks: [-90, -77], [-77, -64] ... [-12, 0], each end day
+        // included, so the days at chunk edges were counted twice. The old run
+        // pulled live, so the last days before it may not have been reported
+        // yet (Amazon's lag): each reading leaves out the last $n days.
         $inputs = app(ForecastInputs::class);
-        $doubled = $inputs->orderedUnits($day->subDays($window), $day->subDay());
+        $edges = [];
         for ($edge = $window - 13; $edge > 0; $edge -= 13) {
-            foreach ($inputs->orderedUnits($day->subDays($edge), $day->subDays($edge)) as $asin => $u) {
-                $doubled[$asin] = ($doubled[$asin] ?? 0) + $u;
+            $edges[$edge] = $inputs->orderedUnits($day->subDays($edge), $day->subDays($edge));
+        }
+        $velocity = ['this app (to yesterday, each day once)' => fn (string $asin) => round((float) $new[$asin]['baseline_weekly_velocity'], 2)];
+        $inventory = ['3 days ago' => fn (string $asin) => $new[$asin]['current_inventory_units'] === null ? null : (int) $new[$asin]['current_inventory_units']];
+        foreach (range(0, 3) as $n) {
+            $units = $inputs->orderedUnits($day->subDays($window), $day->subDays(1 + $n));
+            foreach ($edges as $edge => $byAsin) {
+                foreach ($edge > $n ? $byAsin : [] as $asin => $u) {
+                    $units[$asin] = ($units[$asin] ?? 0) + $u;
+                }
+            }
+            $velocity["old, edges twice, last {$n} day(s) unreported"] = fn (string $asin) => round(($units[$asin] ?? 0) / $window * 7, 2);
+            if ($n > 0) {
+                $stock = $inputs->inventory($day->subDays(10), $day->subDays(3 + $n));
+                $inventory[(3 + $n).' days ago'] = fn (string $asin) => $stock[$asin]['units'] ?? null;
             }
         }
 
         $tolerance = IngestionParams::current()->gateTolerancePct;
         $same = fn ($a, $b) => abs((float) $a - (float) $b) < 0.015 || AmazonDataComparison::diffPct($a, $b) <= $tolerance;
-        $matched = ['this app (to yesterday, each day once)' => 0, 'old, chunk edges counted twice' => 0];
-        $counts = ['inventory' => 0, 'predicted units' => 0, 'error' => 0];
+        $velocityMatched = array_fill_keys(array_keys($velocity), 0);
+        $inventoryMatched = array_fill_keys(array_keys($inventory), 0);
+        $counts = ['predicted units' => 0];
+        $errors = [];
         $both = 0;
         foreach ($new as $asin => $n) {
             $o = $old[$asin] ?? null;
@@ -91,21 +110,30 @@ final class ForecastComparison
                 continue;
             }
             $both++;
-            $matched['this app (to yesterday, each day once)'] += $same(round((float) $n['baseline_weekly_velocity'], 2), $o->baseline_weekly_velocity) ? 1 : 0;
-            $matched['old, chunk edges counted twice'] += $same(round(($doubled[$asin] ?? 0) / $window * 7, 2), $o->baseline_weekly_velocity) ? 1 : 0;
-            $counts['inventory'] += ($n['current_inventory_units'] === null ? null : (int) $n['current_inventory_units']) !== ($o->current_inventory_units === null ? null : (int) $o->current_inventory_units) ? 1 : 0;
+            foreach ($velocity as $label => $reading) {
+                $velocityMatched[$label] += $same($reading($asin), $o->baseline_weekly_velocity) ? 1 : 0;
+            }
+            $oldUnits = $o->current_inventory_units === null ? null : (int) $o->current_inventory_units;
+            foreach ($inventory as $label => $reading) {
+                $inventoryMatched[$label] += $reading($asin) === $oldUnits ? 1 : 0;
+            }
             $counts['predicted units'] += $same($n['total_units_mid'], $o->total_units_mid) ? 0 : 1;
-            $counts['error'] += ($n['fetch_error'] ?? null) !== $o->fetch_error ? 1 : 0;
+            if (($n['fetch_error'] ?? null) !== $o->fetch_error) {
+                $key = 'old '.($o->fetch_error ?? 'none').', here '.($n['fetch_error'] ?? 'none');
+                $errors[$key] = ($errors[$key] ?? 0) + 1;
+            }
         }
         $onlyOld = $old->keys()->diff($new->keys())->count();
         $added = $new->keys()->diff($old->keys());
         $addedNoSales = $added->filter(fn ($asin) => ($new[$asin]['fetch_error'] ?? null) === 'no sales velocity')->count();
         $onlyNew = $added->count() - $addedNoSales;
 
-        $note = sprintf('run of %s, %d ASINs in both; weekly velocity matching the old app: %s; differing: %s',
-            $day->toDateString(), $both,
-            collect($matched)->map(fn ($c, $l) => "{$l} {$c}")->implode(', '),
-            collect($counts)->map(fn ($c, $l) => "{$l} {$c}")->implode(', '));
+        $list = fn (array $counts) => collect($counts)->map(fn ($c, $l) => "{$l} {$c}")->implode(', ');
+        $note = sprintf('run of %s, %d ASINs in both; weekly velocity matching the old app: %s; inventory matching the old app, freshest to: %s; differing: %s',
+            $day->toDateString(), $both, $list($velocityMatched), $list($inventoryMatched), $list($counts));
+        if ($errors !== []) {
+            $note .= '; errors differing: '.$list($errors);
+        }
         if ($skipped > 0) {
             $note .= "; {$skipped} later old run(s) forecast no ASIN (their inventory pull had failed) and were skipped";
         }
@@ -116,17 +144,21 @@ final class ForecastComparison
             $note .= "; only in the old app: {$onlyOld}, only here: {$onlyNew}";
         }
 
-        $inputsMatch = $both > 0 && $counts['inventory'] === 0 && max($matched) === $both && $onlyOld + $onlyNew === 0;
+        // The inputs match when one reading explains every ASIN's velocity and
+        // one explains its inventory. Predicted units also depend on today's
+        // PO classification and targets, so they're shown, not gated.
+        $inputsMatch = $both > 0 && max($velocityMatched) === $both && max($inventoryMatched) === $both && $onlyOld + $onlyNew === 0;
 
         return $section + ['old_rows' => $old->count(), 'new_rows' => $new->count(), 'match' => $inputsMatch, 'note' => $note];
     }
 
     /**
      * Stock Forecast run here for the old app's latest `run_date`, per active
-     * product. The old sales window was read from its code, not run (its
-     * 13-day chunks may count two days twice), so each product's average is
-     * also checked against the two possible old readings, and the note says
-     * which one the old figures match.
+     * product. Each product's average is checked against this app's window
+     * and the two possible old readings, and the note says which one the old
+     * figures match (the server run of 2026-11-30: chunk edges counted twice,
+     * found issue 49). The run is repeated with the old averages, so the risk
+     * and stock-out differences left come from the open POs.
      *
      * @return array<string, mixed>
      */
@@ -145,7 +177,8 @@ final class ForecastComparison
 
         try {
             $service = app(StockForecastService::class);
-            $new = collect($service->forecastRows($day))->keyBy('asin');
+            $gathered = $service->gatherInputs($day);
+            $new = collect($service->forecastRows($day, $gathered))->keyBy('asin');
         } catch (StockForecastBlocked $e) {
             return $section + ['old_rows' => $old->count(), 'new_rows' => 0, 'match' => false, 'note' => $e->getMessage()];
         }
@@ -161,11 +194,15 @@ final class ForecastComparison
             }
         }
         $readings = ['this app (30 days to 3 days ago)' => null, 'old, end day left out' => $excluded, 'old, chunk edges counted twice' => $doubled];
+        // The run again with the old averages, so risk and stock-out date
+        // differences that remain come from the open POs (today's, not the old run's).
+        $withOldAverages = collect($service->forecastRows($day, ['orderedUnits' => $doubled] + $gathered))->keyBy('asin');
 
         $tolerance = IngestionParams::current()->gateTolerancePct;
         $same = fn ($a, $b) => abs((float) $a - (float) $b) < 0.0015 || AmazonDataComparison::diffPct($a, $b) <= $tolerance;
         $matchedBy = array_fill_keys(array_keys($readings), 0);
         $counts = ['inventory' => 0, 'risk' => 0, 'stock-out date' => 0, 'next PO' => 0];
+        $withOld = ['risk' => 0, 'stock-out date' => 0];
         $both = 0;
         foreach ($new as $asin => $n) {
             $o = $old[$asin] ?? null;
@@ -181,6 +218,9 @@ final class ForecastComparison
             $counts['risk'] += $n['risk_status'] !== $o->risk_status ? 1 : 0;
             $counts['stock-out date'] += self::day($n['projected_stockout_date']) !== self::day($o->projected_stockout_date) ? 1 : 0;
             $counts['next PO'] += self::day($n['next_po_arrival_date']) !== self::day($o->next_po_arrival_date) ? 1 : 0;
+            $w = $withOldAverages[$asin];
+            $withOld['risk'] += $w['risk_status'] !== $o->risk_status ? 1 : 0;
+            $withOld['stock-out date'] += self::day($w['projected_stockout_date']) !== self::day($o->projected_stockout_date) ? 1 : 0;
         }
         $onlyOld = $old->keys()->diff($new->keys())->count();
         $onlyNew = $new->keys()->diff($old->keys())->count();
@@ -189,6 +229,7 @@ final class ForecastComparison
             $day->toDateString(), $both,
             collect($matchedBy)->map(fn ($c, $l) => "{$l} {$c}")->implode(', '),
             collect($counts)->map(fn ($c, $l) => "{$l} {$c}")->implode(', '));
+        $note .= '; with the old averages: '.collect($withOld)->map(fn ($c, $l) => "{$l} {$c}")->implode(', ');
         if ($onlyOld + $onlyNew > 0) {
             $note .= "; only in the old app: {$onlyOld}, only here: {$onlyNew}";
         }
@@ -199,10 +240,13 @@ final class ForecastComparison
             $note .= '; the old run is not from today, so open POs (today\'s) may differ';
         }
 
-        // Inputs match when inventory agrees and every average matches under one reading.
+        // Inputs match when inventory agrees and every average matches under
+        // one reading. Open POs are today's, so for an older run the next PO
+        // can't be checked and is shown only.
         $inputsMatch = $both > 0 && $counts['inventory'] === 0 && max($matchedBy) === $both && $onlyOld + $onlyNew === 0;
+        $posChecked = $day->isSameDay(now());
 
-        return $section + ['old_rows' => $old->count(), 'new_rows' => $new->count(), 'match' => $inputsMatch && $counts['next PO'] === 0, 'note' => $note];
+        return $section + ['old_rows' => $old->count(), 'new_rows' => $new->count(), 'match' => $inputsMatch && (! $posChecked || $counts['next PO'] === 0), 'note' => $note];
     }
 
     private static function day(mixed $value): ?string

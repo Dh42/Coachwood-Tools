@@ -7,6 +7,29 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-11-30: forecast tools, first server run
+
+### What happened (verified live, counts only)
+- `amazon:ingest open-purchase-orders` published one provisional period.
+- `legacy:import-forecast` copied every table. `compare:forecast` matched every copied table's hash.
+- **First compare:** both recomputes were blocked. This app's `vendor-inventory-daily` had never covered the old runs' days, because it only pulls a trailing week.
+- **`amazon:ingest vendor-inventory-daily --from 2026-11-01 --to 2026-11-27`:** 4 requests, 810 to 945 rows each, every day complete or provisional. So Amazon has the data; the feed just started later.
+- **Second compare:**
+  - **Stock Forecast** (old run of 2026-11-19, 132 products): every average matched only the "chunk edges counted twice" reading. Inventory 0 differ; risk 5, stock-out date 12 and next PO 2 differ (next PO from today's open POs). This is found issue 49.
+  - **PO Forecasting** (old run of 2026-11-16, 157 ASINs): velocity matched 49 under this app's reading and 56 with edges doubled, so neither explains them all. Inventory 6 differ, errors 5, predicted units 56. 18 rows added for active products with no sales (B.1).
+- **The old Stock Forecast has had no inventory since 2026-11-20:** 11 later runs had none (found issue 48).
+
+### What changed
+- **`compare:forecast`, PO:** the old run pulled live, so Amazon may not yet have reported its last days. Velocity is now read with edges doubled and the last 0 to 3 days left out, and inventory as the freshest up to 3 to 6 days before. It matches when one reading explains every ASIN. Predicted units are shown, not gated: they also depend on today's PO classification and targets. Errors that differ are listed by kind.
+- **`compare:forecast`, Stock:** the run is repeated with the old averages, so the risk and stock-out differences left come from open POs. For a run not from today, next PO is shown, not gated, because open POs are only known for today.
+- **Found issue 49** logged (the double count). This app counts each day once, so at the move Stock Forecast averages drop about 10% and PO velocity about 7%.
+
+### Test status
+- `ImportForecastTest`: 6 pass, including a new test for the lag readings. Pint clean.
+
+### Next step
+Lesley deploys and reruns `compare:forecast`. If PO matches under one reading, run `cutover:move forecast`.
+
 ## 2026-11-29: Phase 3 batch 4, the forecast tools
 
 ### What changed
