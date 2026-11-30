@@ -142,32 +142,32 @@ class ImportForecastTest extends TestCase
 
         // Inventory that differs is a difference, named by count only.
         DB::table('amazon_asin_daily_facts')->where('fact_date', $day->subDays(3)->toDateString())->update(['sellable_on_hand_units' => 41]);
-        $this->artisan('compare:forecast')->expectsOutputToContain('inventory matching the old app, freshest to: 3 days ago 0')
+        $this->artisan('compare:forecast')->expectsOutputToContain('inventory matching the old app: this app 0')
             ->doesntExpectOutputToContain('B0MADEUP01')->assertFailed();
     }
 
-    public function test_the_po_compare_finds_the_old_runs_double_counted_edges_and_unreported_days(): void
+    public function test_the_po_compare_finds_the_chunks_the_old_run_received_and_its_empty_inventory_as_zero(): void
     {
-        // Found issue 49. The old run of 2026-11-23 pulled live, when Amazon had
-        // reported only to 4 days before: 2 units a day over the 87 reported
-        // days, plus the six chunk-edge days counted twice, over 90 days:
-        // (174 + 12) / 90 * 7 = 14.47 a week, and the inventory of 4 days before.
+        // Found issue 49. The old run of 2026-11-23 pulled 2 units a day in seven
+        // 13-day chunks, edges counted twice, and its last chunk (11-11 to 11-23)
+        // was lost: (158 + 10) / 90 * 7 = 13.07 a week. Amazon sent the ASIN's
+        // inventory row with no on-hand figure, which the old app read as 0.
         $day = CarbonImmutable::parse('2026-11-23');
         $this->classificationParams();
+        Product::create(['asin' => 'B0MADEUP02', 'sku' => 'SKU-MADEUP-2', 'title' => 'Another made-up product', 'type' => 'DRINK_FLAVORED', 'active' => true]);
         $this->salesDays('B0MADEUP01', $day->subDays(90), $day->subDay(), 2);
         $this->salesCoverage($day->subDays(90), $day->subDay());
-        $this->inventoryOn('B0MADEUP01', $day->subDays(4), 40);
-        $this->inventoryOn('B0MADEUP01', $day->subDays(3), 45);
+        $this->leadTimeOn('B0MADEUP01', $day->subDays(3), 20);
+        $this->inventoryOn('B0MADEUP02', $day->subDays(3), 10);
         DB::connection('legacy')->table('stock_forecast')->delete();
-        DB::connection('legacy')->table('po_forecast_results')->update(['baseline_weekly_velocity' => 14.47]);
+        DB::connection('legacy')->table('po_forecast_results')->update(['baseline_weekly_velocity' => 13.07, 'current_inventory_units' => 0]);
         $this->artisan('legacy:import-forecast')->assertSuccessful();
 
         $this->assertSame(0, Artisan::call('compare:forecast'));
         $output = Artisan::output();
-        $this->assertStringContainsString('this app (to yesterday, each day once) 0', $output);
-        $this->assertStringContainsString('old, edges twice, last 0 day(s) unreported 0', $output);
-        $this->assertStringContainsString('old, edges twice, last 3 day(s) unreported 1', $output);
-        $this->assertStringContainsString('freshest to: 3 days ago 0, 4 days ago 1', $output);
+        $this->assertStringContainsString('this app (to yesterday, each day once) 0, old, every chunk, edges twice 0, old, best fit (chunk 2026-11-11 to 2026-11-23 lost, last 0 day(s) unreported) 1', $output);
+        $this->assertStringContainsString('inventory matching the old app: this app 0, old, an empty figure as 0 1', $output);
+        $this->assertStringContainsString('errors differing: old none, here no inventory data 1', $output);
         $this->assertStringContainsString('Everything matches.', $output);
     }
 

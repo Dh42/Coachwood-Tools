@@ -72,33 +72,71 @@ final class ForecastComparison
         $new = collect($computed->rows);
         $window = (int) $computed->params->velocity_window_days;
 
-        // The old chunks: [-90, -77], [-77, -64] ... [-12, 0], each end day
-        // included, so the days at chunk edges were counted twice. The old run
-        // pulled live, so the last days before it may not have been reported
-        // yet (Amazon's lag): each reading leaves out the last $n days.
-        $inputs = app(ForecastInputs::class);
-        $edges = [];
-        for ($edge = $window - 13; $edge > 0; $edge -= 13) {
-            $edges[$edge] = $inputs->orderedUnits($day->subDays($edge), $day->subDays($edge));
-        }
-        $velocity = ['this app (to yesterday, each day once)' => fn (string $asin) => round((float) $new[$asin]['baseline_weekly_velocity'], 2)];
-        $inventory = ['3 days ago' => fn (string $asin) => $new[$asin]['current_inventory_units'] === null ? null : (int) $new[$asin]['current_inventory_units']];
-        foreach (range(0, 3) as $n) {
-            $units = $inputs->orderedUnits($day->subDays($window), $day->subDays(1 + $n));
-            foreach ($edges as $edge => $byAsin) {
-                foreach ($edge > $n ? $byAsin : [] as $asin => $u) {
-                    $units[$asin] = ($units[$asin] ?? 0) + $u;
-                }
-            }
-            $velocity["old, edges twice, last {$n} day(s) unreported"] = fn (string $asin) => round(($units[$asin] ?? 0) / $window * 7, 2);
-            if ($n > 0) {
-                $stock = $inputs->inventory($day->subDays(10), $day->subDays(3 + $n));
-                $inventory[(3 + $n).' days ago'] = fn (string $asin) => $stock[$asin]['units'] ?? null;
-            }
-        }
-
         $tolerance = IngestionParams::current()->gateTolerancePct;
         $same = fn ($a, $b) => abs((float) $a - (float) $b) < 0.015 || AmazonDataComparison::diffPct($a, $b) <= $tolerance;
+        $inputs = app(ForecastInputs::class);
+
+        // The old run pulled sales live in 13-day chunks, [-90, -77], [-77, -64]
+        // ... [-12, 0], each end day included, so the days at chunk edges were
+        // counted twice (found issue 49). A chunk whose report failed or timed
+        // out was dropped without a word, and the last days may not have been
+        // reported yet. So the check finds the chunks received and the days
+        // unreported that explain the most old velocities: one choice for the
+        // whole run, since the old run made one set of requests.
+        $chunks = [];
+        for ($start = $window; $start > 0; $start -= 13) {
+            $chunks[] = [$start, max(0, $start - 13)];
+        }
+        $chunkUnits = [];
+        foreach (range(0, 3) as $lag) {
+            foreach ($chunks as $k => [$from, $to]) {
+                $last = max($to, 1 + $lag);
+                $chunkUnits[$lag][$k] = $from >= $last ? $inputs->orderedUnits($day->subDays($from), $day->subDays($last)) : [];
+            }
+        }
+        $oldChunks = function (int $lag, int $mask, string $asin) use ($chunks, $chunkUnits, $window): float {
+            $units = 0;
+            foreach (array_keys($chunks) as $k) {
+                $units += ($mask & (1 << $k)) ? ($chunkUnits[$lag][$k][$asin] ?? 0) : 0;
+            }
+
+            return round($units / $window * 7, 2);
+        };
+        $inBoth = $new->keys()->intersect($old->keys());
+        $all = (1 << count($chunks)) - 1;
+        $best = null;
+        foreach (range(0, 3) as $lag) {
+            for ($mask = $all; $mask > 0; $mask--) {
+                $hits = $inBoth->filter(fn ($asin) => $same($oldChunks($lag, $mask, $asin), $old[$asin]->baseline_weekly_velocity))->count();
+                if ($best === null || $hits > $best['hits']) {
+                    $best = ['lag' => $lag, 'mask' => $mask, 'hits' => $hits];
+                }
+            }
+        }
+        $lost = collect($chunks)->filter(fn ($c, $k) => ! ($best['mask'] & (1 << $k)))
+            ->map(fn ($c) => $day->subDays($c[0])->toDateString().' to '.$day->subDays($c[1])->toDateString())->implode(' and ');
+        $bestLabel = sprintf('old, best fit (%s, last %d day(s) unreported)', $lost === '' ? 'every chunk received' : "chunk {$lost} lost", $best['lag']);
+
+        $velocity = [
+            'this app (to yesterday, each day once)' => fn (string $asin) => round((float) $new[$asin]['baseline_weekly_velocity'], 2),
+            'old, every chunk, edges twice' => fn (string $asin) => $oldChunks(0, $all, $asin),
+            $bestLabel => fn (string $asin) => $oldChunks($best['lag'], $best['mask'], $asin),
+        ];
+
+        // Inventory: the freshest row of the week ending 3 days before. The old
+        // app read a row Amazon sent with no on-hand figure as 0; here it is
+        // unknown ("no inventory data").
+        $withEmpty = [];
+        foreach (DB::table('amazon_asin_daily_facts')->whereBetween('fact_date', [$day->subDays(10)->toDateString(), $day->subDays(3)->toDateString()])
+            ->where('selling_program', 'RETAIL')->where('distributor_view', 'MANUFACTURING')->whereNotNull('inventory_observed_at')
+            ->orderBy('fact_date')->get(['asin', 'sellable_on_hand_units']) as $r) {
+            $withEmpty[$r->asin] = (int) ($r->sellable_on_hand_units ?? 0);
+        }
+        $inventory = [
+            'this app' => fn (string $asin) => $new[$asin]['current_inventory_units'] === null ? null : (int) $new[$asin]['current_inventory_units'],
+            'old, an empty figure as 0' => fn (string $asin) => $withEmpty[$asin] ?? null,
+        ];
+
         $velocityMatched = array_fill_keys(array_keys($velocity), 0);
         $inventoryMatched = array_fill_keys(array_keys($inventory), 0);
         $counts = ['predicted units' => 0];
@@ -129,7 +167,7 @@ final class ForecastComparison
         $onlyNew = $added->count() - $addedNoSales;
 
         $list = fn (array $counts) => collect($counts)->map(fn ($c, $l) => "{$l} {$c}")->implode(', ');
-        $note = sprintf('run of %s, %d ASINs in both; weekly velocity matching the old app: %s; inventory matching the old app, freshest to: %s; differing: %s',
+        $note = sprintf('run of %s, %d ASINs in both; weekly velocity matching the old app: %s; inventory matching the old app: %s; differing: %s',
             $day->toDateString(), $both, $list($velocityMatched), $list($inventoryMatched), $list($counts));
         if ($errors !== []) {
             $note .= '; errors differing: '.$list($errors);

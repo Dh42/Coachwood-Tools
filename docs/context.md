@@ -24,8 +24,14 @@ Labels follow the old practice:
 - **`compare:forecast`, Stock:** the run is repeated with the old averages, so the risk and stock-out differences left come from open POs. For a run not from today, next PO is shown, not gated, because open POs are only known for today.
 - **Found issue 49** logged (the double count). This app counts each day once, so at the move Stock Forecast averages drop about 10% and PO velocity about 7%.
 
+- **Third compare:** Stock Forecast matched. PO velocity matched at most 60 of 157 under the lag readings. Inventory matched 151, and the other 5 were "no inventory data" here where the old app had a figure.
+- **`compare:forecast`, PO, changed again:**
+  - The old run asked for 7 chunks and silently dropped any whose report failed or timed out.
+  - The check now finds which chunks received, plus which 0 to 3 unreported days, explain the most old velocities. It's one choice for the run, and it names any lost chunk.
+  - Inventory is also read the old way, where a row Amazon sent with no on-hand figure counts as 0. Here that figure is unknown.
+
 ### Test status
-- `ImportForecastTest`: 6 pass, including a new test for the lag readings. Pint clean.
+- `ImportForecastTest`: 6 pass, including a test for a lost chunk and an empty inventory figure. Full suite passes. Pint clean.
 
 ### Next step
 Lesley deploys and reruns `compare:forecast`. If PO matches under one reading, run `cutover:move forecast`.
