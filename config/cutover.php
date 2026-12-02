@@ -185,5 +185,20 @@ return [
                 'The old app\'s VC Birdseye keeps its prices from the switch day until it moves in Phase 4 (decision 2026-12-01).',
             ],
         ],
+        // Phase 4, batch 1. The old VC Birdseye becomes the Control Centre's
+        // product cards. Nothing to copy: the cards read this app's tables,
+        // and the AI summaries are written afresh. The exception engine isn't
+        // in this group: it reads only this app's data and runs from the start.
+        'control-centre' => [
+            'label' => 'Control Centre (the old VC Birdseye)',
+            'tools' => ['control-centre'],
+            'imports' => [],
+            'compares' => [],
+            'task_prefixes' => ['control-centre:'],
+            'after_move' => [
+                'In the old app, check that vc-birdseye:summarize and the VC Birdseye tool are off, then switch on control-centre:summarize here, so the Anthropic API is called once a night, not twice.',
+                'Run `control-centre:summarize` once to write every card\'s summary.',
+            ],
+        ],
     ],
 ];

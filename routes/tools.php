@@ -4,6 +4,7 @@ use App\Http\Controllers\Tools\AmazonSalesTracking\GroupManagementController;
 use App\Http\Controllers\Tools\AmazonSalesTracking\ReportController as AmazonSalesReportController;
 use App\Http\Controllers\Tools\AspTrackerController;
 use App\Http\Controllers\Tools\CdqReportController;
+use App\Http\Controllers\Tools\ControlCentreController;
 use App\Http\Controllers\Tools\DataFoundation\CatalogReconciliationController;
 use App\Http\Controllers\Tools\DataFoundation\DataReliabilityController;
 use App\Http\Controllers\Tools\DealFundingController;
@@ -361,4 +362,19 @@ Route::middleware(['auth', 'permission:tool.forecast-accuracy-lab'])
         Route::post('/events/{event}/delete', [ForecastAccuracyLabController::class, 'destroyEvent'])->name('events.destroy');
         Route::post('/events/{event}/confirm', [ForecastAccuracyLabController::class, 'confirmEvent'])->name('events.confirm');
         Route::get('/supply.{format}', [ForecastAccuracyLabController::class, 'exportSupply'])->name('supply');
+    });
+
+Route::middleware(['auth', 'permission:tool.control-centre'])
+    ->prefix('tools/control-centre')
+    ->name('tools.control-centre.')
+    ->group(function () {
+        Route::get('/', [ControlCentreController::class, 'index'])->name('index');
+        Route::get('/incidents/{incident}', [ControlCentreController::class, 'show'])->name('show');
+        Route::post('/incidents/{incident}/acknowledge', [ControlCentreController::class, 'acknowledge'])->name('acknowledge');
+        Route::post('/incidents/{incident}/owner', [ControlCentreController::class, 'assign'])->name('owner');
+        Route::post('/incidents/{incident}/resolve', [ControlCentreController::class, 'resolve'])->name('resolve');
+        Route::post('/incidents/{incident}/reopen', [ControlCentreController::class, 'reopen'])->name('reopen');
+        Route::post('/rules/{rule}/notify', [ControlCentreController::class, 'startNotifying'])->name('rules.notify');
+        Route::post('/rules/{rule}/shadow', [ControlCentreController::class, 'backToShadow'])->name('rules.shadow');
+        Route::post('/digest/test', [ControlCentreController::class, 'testDigest'])->name('digest.test');
     });

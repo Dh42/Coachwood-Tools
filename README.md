@@ -453,6 +453,14 @@ Phase 3, batch 5 (`docs/phase-3-batch-5-plan.md`; decisions 2026-11-30). The new
 - **Demand events:** filled from Pricing Intelligence's price events and coupon or deal badges, and Deal Funding's asks. Anyone with access can add a planned event on the Lab. A large unconfirmed one is left out of the live model's runs once a model other than `flat90` is live.
 - **Supply export:** CSV or XLSX from the Lab: Amazon wholesale units per ASIN per month, mean, low and high, from the latest live PO forecast run, with the model and run on the first row (spec 9.5).
 
+### Control Centre and the exception engine (`/tools/control-centre`)
+
+Phase 4, batch 1 (`docs/phase-4-plan.md`; decisions 2026-12-01). Eight rules (spec 11.1) turn signals from every Amazon tool into incidents, one per product (or feed), ranked by spec 11.3. Each incident keeps its three money figures apart (realized loss, weighted exposure, gross sales at risk), each the largest of its signals', never a sum. The engine reads only this app's tables.
+- **Code:** `App\Incidents`: `Rules\*` (one class per rule, each versioned), `Context` (contribution per unit, expected units, the completeness check), `Engine` (grouping, clearing, auto-resolve), `Ranking`, `Digest`. Thresholds and weights are `exception_params` columns, versioned.
+- **Shadow:** every rule starts in shadow: only admins see its incidents, and nobody is emailed. After 14 days an admin can switch it to notifying under Rules and digest. Only admins acknowledge, assign or resolve.
+- **Tasks:** `incidents:evaluate` (daily 11:40 UTC), `incidents:digest` (07:30 Toronto, to every admin or `CONTROL_CENTRE_DIGEST_TO`; sends nothing while every rule is in shadow), `control-centre:summarize` (off until the `control-centre` group moves; the nightly AI summary on each product card).
+- **Products tab:** the old VC Birdseye's cards, ported onto this app's tables (`App\Services\ControlCentre\ProductCards`).
+
 ### Shared product lists
 
 `products` (Vendor Central, .ca), its product groups, case packs and catalog attributes, and `sc_products` (Seller Central, US) are copies of the old app's tables. `legacy:import-products` mirrors them, IDs included, and runs daily at 00:30 UTC as the "Products Sync From Old App" task.

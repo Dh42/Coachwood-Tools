@@ -53,7 +53,7 @@ final class PlatformImporter
     private const CHUNK = 1000;
 
     /** Old slug => new slug, for tools renamed in this app (decision D7). */
-    public const RENAMED_TOOLS = ['stockout' => 'biosteel-shopify-lost-sales', 'price-monitor' => 'pricing-intelligence'];
+    public const RENAMED_TOOLS = ['stockout' => 'biosteel-shopify-lost-sales', 'price-monitor' => 'pricing-intelligence', 'vc-birdseye' => 'control-centre'];
 
     /**
      * Task => the task whose enabled flag it takes, whatever the old app says

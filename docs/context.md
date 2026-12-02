@@ -7,6 +7,44 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-12-01: Phase 4 batch 1, the Control Centre
+
+### What changed
+- **Scope:** Lesley's four answers ("2026-12-01: Phase 4 scope" in `docs/decisions.md`):
+  - the digest goes to admins at 7:30;
+  - only admins work incidents;
+  - deduction disputes are tracked (batch 2);
+  - the Birdseye AI summary stays.
+- **Plan:** `docs/phase-4-plan.md`. Batch 1 is the Control Centre; batch 2 is the Deductions Tracker and promotion actuals.
+- **Exception engine:** `App\Incidents`, with eight rules: price event, other seller, low margin, stock-out, PO surge, PO shortfall, forecast divergence, data reliability. Costco isn't one (decision D3).
+  - Incidents group by product. Their exposure is the largest signal's, never a sum.
+  - A signal that stops being found clears, and the incident resolves itself after 7 clear days.
+  - The sales rules wait while the last week of sales isn't complete.
+  - Every rule starts in shadow.
+- **Price events:** all-province drops only, the same scope as the price digest. On the local copy, counting each province's drop gave 233 signals on 47 products.
+- **Control Centre page:** ranked incidents, each incident's evidence, the old VC Birdseye's product cards, and the rules and digest. The `control-centre` cutover group moves the cards and the AI summary. The platform import maps `tool.vc-birdseye` grants to `tool.control-centre`.
+- **Tasks:**
+  - `incidents:evaluate` (on, daily 11:40 UTC);
+  - `incidents:digest` (on, 07:30 Toronto; sends nothing until a rule notifies);
+  - `control-centre:summarize` (off until the move).
+
+### Tests
+- All 1,540 pass in parallel on SQLite and on MariaDB. Pint is clean and the build passes.
+- **New:** 66 tests, 46 of them ported from the old app's Birdseye tests.
+
+### Verified, from docs, assumed
+- **Verified locally:**
+  - on the local copy under 256M, every rule ran in 1.8 s at 50 MB;
+  - the pages render at both widths in headless Chrome.
+- **Assumed:** batch 1's assumptions 1 to 9 in the plan. The most visible one: contribution is Net Realized Price's net per unit less COGS, so a product without COGS has no money figure.
+- **Not checked live:** how many incidents each rule raises on the server's current data. That is what the 14 days in shadow are for.
+
+### Open questions
+- Should the digest also go to Slack? The default is email only.
+
+### Next step
+Lesley pushes, then on the server: `$PHP incidents:evaluate`, and pastes the table. Over the next 14 days, review each rule's incidents on the Control Centre; switch a rule to notifying once its false positives are acceptable. To move the product cards, switch off the old app's VC Birdseye and `vc-birdseye:summarize`, then run `$PHP cutover:move control-centre`. Next batch: the Deductions Tracker and promotion actuals.
+
 ## 2026-12-01: the scanner switch, ready to run
 
 - **Decision:** Lesley accepts that the old app's VC Birdseye keeps its prices from the switch day until Phase 4 (`docs/decisions.md`, 2026-12-01).

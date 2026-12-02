@@ -2,6 +2,17 @@
 
 Each entry records a decision that replaces or adds to a default in `docs/build-spec.md`. Where this file and the spec differ, this file wins. Newest first.
 
+## 2026-12-01: Phase 4 scope (exceptions and deductions)
+
+Lesley, answering four questions before Phase 4 was planned.
+
+| Topic | Decision | Replaces |
+| --- | --- | --- |
+| Daily digest (spec 11.4) | **Every admin, daily at 7:30 Toronto time, email only,** once an incident type has finished its two weeks in shadow. Recipients and time are settings | Spec 17: "who receives alerts, by email and Slack, and at what time" |
+| Who works an incident (spec 11.4) | **Admins only** acknowledge, take or assign ownership, and resolve. Everyone else with access sees incidents but can't change them | Spec 11.4 didn't say who |
+| Deduction disputes (spec 12.1) | **Tracked:** each deduction line has a dispute status and a note, and the page shows undisputed lines with their age. Disputes are still filed in Vendor Central | |
+| VC Birdseye's nightly AI summary (spec 11.5) | **Kept** on the Control Centre's product cards, as it is | |
+
 ## 2026-12-01: the Amazon.ca scanner switch
 
 Lesley, answering one question before the `pricing` group moves.
