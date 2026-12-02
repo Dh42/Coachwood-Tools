@@ -8,6 +8,7 @@
     /** @var array $nrpBelowCogsAsins */
     /** @var array $priceMonitorBelowCost */
     /** @var int $overlapCount */
+    /** @var array $actualRates  DeductionStats::actualNrpRates() */
     $labels = ['freight' => __('Freight'), 'damage' => __('Damage'), 'marketing' => __('Marketing'), 'coop' => __('Co-op'), 'early_pay' => __('Early pay')];
     $money = fn ($v, int $decimals = 2) => $v === null ? '—' : ((float) $v < 0 ? '-' : '').'$'.number_format(abs((float) $v), $decimals);
 @endphp
@@ -40,9 +41,19 @@
                         <option value="running_remainder" @selected(old('base_'.$key, $rate->base_type ?? 'gross') === 'running_remainder')>{{ __('% of remainder') }}</option>
                     </select>
                     @error('rate_'.$key)<p class="field-error"><x-icon name="alert" size="sm" />{{ $message }}</p>@enderror
+                    @if ($actualRates['invoiced'] > 0)
+                        @php $actual = $actualRates['rates'][$key] ?? null; @endphp
+                        <p class="muted text-sm m-0" data-actual-rate="{{ $key }}">{{ __('Actual: :pct', ['pct' => $actual === null ? '—' : number_format($actual, 2).'%']) }}</p>
+                    @endif
                 </fieldset>
             @endforeach
         </div>
+        @if ($actualRates['invoiced'] > 0)
+            <p class="muted text-sm m-0" id="nrp-actual-rates">{{ __('Actual is what Amazon deducted in its payments from :from to :to, as a share of the invoices it paid in them (Deductions Tracker). Deductions no rate box covers (shortages, chargebacks, returns, uncategorised): :other%.', ['from' => \Illuminate\Support\Carbon::parse($actualRates['from'])->format('M Y'), 'to' => \Illuminate\Support\Carbon::parse($actualRates['to'])->format('M Y'), 'other' => number_format($actualRates['unassigned'], 2)]) }}
+                @can('tool.deductions-tracker')<a href="{{ route('tools.deductions-tracker.index') }}">{{ __('Open the Deductions Tracker') }}</a>@endcan</p>
+        @else
+            <p class="muted text-sm m-0" id="nrp-actual-rates">{{ __('Actual rates appear here once the Deductions Tracker has Amazon\'s payments for a complete month.') }}</p>
+        @endif
         <p class="muted text-sm m-0">{{ __('"% of gross" = computed against shipped COGS directly (parallel). "% of remainder" = computed against what\'s left after every prior rate in this order: freight, damage, marketing, co-op, early pay. Mixing the two is allowed; each rate keeps its own choice.') }}</p>
         <div class="flex flex-wrap items-end gap-2">
             <div class="grow max-w-md">

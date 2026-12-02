@@ -14,7 +14,7 @@
 @endphp
 <x-layouts.app :title="$title" breadcrumb="Amazon · Control Centre">
     <x-slot:subtitle>
-        @if ($incident->product){{ $incident->product->title }} · {{ $incident->product->sku }}@else{{ str_replace(['subject:', 'feed:'], ['', __('Feed: ')], $incident->subject_key) }}@endif
+        @if ($incident->product){{ $incident->product->title }} · {{ $incident->product->sku }}@else{{ str_replace(['subject:', 'feed:', 'deductions:'], ['', __('Feed: '), __('Deductions: ')], $incident->subject_key) }}@endif
     </x-slot:subtitle>
 
     <div class="flex flex-wrap items-center gap-2">

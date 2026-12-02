@@ -16,7 +16,10 @@ use Illuminate\Support\Facades\DB;
  *   those);
  * - quarantined periods no later pull has replaced;
  * - the latest Amazon.ca scan stopped on suspected blocking, or hasn't
- *   finished in a day.
+ *   finished in a day;
+ * - (version 2) the Deductions Tracker's pulls: payments, promotions or
+ *   coupons with no good pull for a day plus feed_grace_hours (a pull that
+ *   has never succeeded isn't flagged).
  *
  * There's no money figure: what's at risk is every decision that reads the
  * feed, and those figures are marked unverified (low evidence quality). It
@@ -24,6 +27,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class DataReliabilityRule implements Rule
 {
+    public const FINANCE_PULLS = ['remittances' => 'Amazon payments (deductions:pull)', 'promotions' => 'Promotion report (promotions:pull)', 'coupons' => 'Coupon report (promotions:pull)'];
+
     public function key(): string
     {
         return 'data_reliability';
@@ -36,7 +41,7 @@ final class DataReliabilityRule implements Rule
 
     public function version(): string
     {
-        return 'data_reliability@1';
+        return 'data_reliability@2';
     }
 
     public function needsCompleteSales(): bool
@@ -64,6 +69,19 @@ final class DataReliabilityRule implements Rule
             if ($quarantined->isNotEmpty()) {
                 $signals[] = $this->signal($family, 'quarantined', sprintf('%s: %d quarantined period(s), from %s.', $label, $quarantined->count(), substr((string) $quarantined->first()->period_start, 0, 10)),
                     ['family' => $family, 'periods' => $quarantined->take(20)->map(fn ($q) => ['coverage_id' => $q->id, 'start' => $q->period_start, 'end' => $q->period_end])->all()], 0.6);
+            }
+        }
+
+        foreach (self::FINANCE_PULLS as $kind => $label) {
+            $lastGood = DB::table('finance_pulls')->where('kind', $kind)->whereIn('status', ['ok', 'empty'])->max('finished_at');
+            if ($lastGood !== null && CarbonImmutable::parse($lastGood)->lt($now->subHours(26 + $context->params->feed_grace_hours))) {
+                $latest = DB::table('finance_pulls')->where('kind', $kind)->orderByDesc('id')->first();
+                $signals[] = new Signal(
+                    type: $this->key(), key: 'feed:finance:'.$kind.':overdue', asin: null, subject: 'feed:finance:'.$kind,
+                    summary: sprintf('%s: no good pull since %s (expected daily).', $label, CarbonImmutable::parse($lastGood)->format('M j H:i')).($latest?->error ? ' Last error: '.$latest->error : ''),
+                    evidence: ['kind' => $kind, 'last_good_pull' => $lastGood, 'latest_status' => $latest?->status, 'latest_error' => $latest?->error, 'grace_hours' => $context->params->feed_grace_hours],
+                    urgency: 0.5, quality: 0.5, irreversibility: 0.3, sourceTable: 'finance_pulls', sourceId: $latest !== null ? (int) $latest->id : null,
+                );
             }
         }
 

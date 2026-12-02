@@ -8,6 +8,7 @@ use App\Http\Controllers\Tools\ControlCentreController;
 use App\Http\Controllers\Tools\DataFoundation\CatalogReconciliationController;
 use App\Http\Controllers\Tools\DataFoundation\DataReliabilityController;
 use App\Http\Controllers\Tools\DealFundingController;
+use App\Http\Controllers\Tools\DeductionsTrackerController;
 use App\Http\Controllers\Tools\FeedbackController;
 use App\Http\Controllers\Tools\ForecastAccuracyLabController;
 use App\Http\Controllers\Tools\GeoSalesController;
@@ -377,4 +378,17 @@ Route::middleware(['auth', 'permission:tool.control-centre'])
         Route::post('/rules/{rule}/notify', [ControlCentreController::class, 'startNotifying'])->name('rules.notify');
         Route::post('/rules/{rule}/shadow', [ControlCentreController::class, 'backToShadow'])->name('rules.shadow');
         Route::post('/digest/test', [ControlCentreController::class, 'testDigest'])->name('digest.test');
+    });
+
+// Phase 4, batch 2: the Deductions Tracker (spec 12.1).
+Route::middleware(['auth', 'permission:tool.deductions-tracker'])
+    ->prefix('tools/deductions-tracker')
+    ->name('tools.deductions-tracker.')
+    ->group(function () {
+        Route::get('/', [DeductionsTrackerController::class, 'index'])->name('index');
+        Route::post('/lines/{line}', [DeductionsTrackerController::class, 'updateLine'])->name('lines.update');
+        Route::post('/rules', [DeductionsTrackerController::class, 'storeRule'])->name('rules.store');
+        Route::post('/rules/{rule}', [DeductionsTrackerController::class, 'updateRule'])->name('rules.update');
+        Route::post('/rules/{rule}/delete', [DeductionsTrackerController::class, 'destroyRule'])->name('rules.destroy');
+        Route::post('/upload', [DeductionsTrackerController::class, 'upload'])->name('upload');
     });

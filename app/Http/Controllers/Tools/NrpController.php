@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Tools;
 
+use App\Deductions\DeductionStats;
 use App\Http\Controllers\Controller;
 use App\Models\NrpDeductionRate;
 use App\Models\NrpParams;
@@ -224,6 +225,8 @@ class NrpController extends Controller
             'rates' => $rates, 'params' => $params, 'asinRows' => $asinRows, 'totals' => $totals,
             'totalResidual' => $totalResidual, 'totalResidualPct' => $totalResidualPct,
             'nrpBelowCogsAsins' => $nrpBelowCogsAsins, 'priceMonitorBelowCost' => $priceMonitorBelowCost, 'overlapCount' => $overlapCount,
+            // Spec 12.5: actual deduction rates beside the rate boxes, from the Deductions Tracker.
+            'actualRates' => app(DeductionStats::class)->actualNrpRates(),
         ];
     }
 

@@ -3,6 +3,7 @@
 namespace App\Incidents;
 
 use App\Incidents\Rules\DataReliabilityRule;
+use App\Incidents\Rules\DeductionAnomalyRule;
 use App\Incidents\Rules\ForecastDivergenceRule;
 use App\Incidents\Rules\LowMarginRule;
 use App\Incidents\Rules\OtherSellerRule;
@@ -15,7 +16,7 @@ use App\Incidents\Rules\StockOutRule;
 /**
  * The first-release rules (spec 11.1), in the spec's order. Costco value
  * shortfall isn't one: the value guard isn't wanted (decision D3). The
- * tenth, deduction anomaly, comes with the Deductions Tracker (batch 2).
+ * tenth, deduction anomaly, came with the Deductions Tracker (batch 2).
  */
 final class RuleSet
 {
@@ -28,6 +29,7 @@ final class RuleSet
         PoShortfallRule::class,
         ForecastDivergenceRule::class,
         DataReliabilityRule::class,
+        DeductionAnomalyRule::class,
     ];
 
     /** @return array<string, Rule> key => rule */

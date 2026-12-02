@@ -55,7 +55,7 @@
                             @if ($i->product)
                                 <span class="mono">{{ $i->asin }}</span><div class="muted text-xs">{{ \Illuminate\Support\Str::limit($i->product->title, 60) }}</div>
                             @else
-                                <span class="muted">{{ str_replace(['subject:', 'feed:'], ['', __('Feed: ')], $i->subject_key) }}</span>
+                                <span class="muted">{{ str_replace(['subject:', 'feed:', 'deductions:'], ['', __('Feed: '), __('Deductions: ')], $i->subject_key) }}</span>
                             @endif
                         </td>
                         <td class="text-sm cc-wrap">

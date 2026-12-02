@@ -18,12 +18,13 @@ class ExceptionParams extends Model
     {
         $casts = ['effective_from' => 'datetime'];
         foreach (['exposure_window_days', 'group_window_days', 'clear_after_days', 'shadow_days', 'completeness_days', 'stock_out_days',
-            'po_surge_lookback_days', 'po_shortfall_weeks', 'divergence_weeks', 'feed_grace_hours'] as $int) {
+            'po_surge_lookback_days', 'po_shortfall_weeks', 'divergence_weeks', 'feed_grace_hours', 'deduction_baseline_months',
+            'deduction_dispute_warn_days', 'deduction_dispute_window_days'] as $int) {
             $casts[$int] = 'integer';
         }
         foreach (['worsened_pct', 'weight_exposure', 'weight_urgency', 'weight_quality', 'weight_irreversibility', 'undercut_pct',
             'other_seller_probability', 'low_margin_warning_probability', 'low_margin_critical_probability', 'po_surge_pct',
-            'po_shortfall_po_pct', 'po_shortfall_demand_pct', 'divergence_pct'] as $float) {
+            'po_shortfall_po_pct', 'po_shortfall_demand_pct', 'divergence_pct', 'deduction_jump_pct', 'deduction_jump_min_pts', 'deduction_min_amount'] as $float) {
             $casts[$float] = 'float';
         }
 

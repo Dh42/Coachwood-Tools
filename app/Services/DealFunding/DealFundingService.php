@@ -27,6 +27,12 @@ use Illuminate\Support\Facades\DB;
  * protecting at the time (impliedMargin()); the guide uses the median of a
  * SKU's own recent asks, else the median across its product type.
  *
+ * Promotion actuals (spec 12.2) count as asks too: each promotion on an ASIN
+ * in Amazon's promotion report with funding spent and units sold gives the
+ * funding per unit (amount spent ÷ units) and the deal price (revenue ÷
+ * units) Amazon actually ran, against what Amazon paid us per unit that week
+ * (weekly costs, else the product's cost). See promotionAsks().
+ *
  * With no asks to learn from, m defaults to Amazon's current margin at the
  * window's ASP (Amazon keeps its margin %), never below DEFAULT_MARGIN_FLOOR.
  * Checked against the real Oct 2026 Prime Big Deal Days agreement (34 ASINs
@@ -102,7 +108,8 @@ class DealFundingService
 
         $products = DB::table('products')->where('active', true)->get(['id', 'asin', 'sku', 'title', 'type', 'list_price', 'cost']);
         $low30 = $this->thirtyDayLows();
-        $asksByAsin = DB::table('deal_funding_asks')->orderByDesc('event_date')->orderByDesc('id')->get()->groupBy('asin');
+        $asksByAsin = DB::table('deal_funding_asks')->get()->concat($this->promotionAsks($products->pluck('cost', 'asin')))
+            ->sortByDesc(fn ($a) => $a->event_date.'|'.str_pad((string) $a->id, 10, '0', STR_PAD_LEFT))->values()->groupBy('asin');
         $typeByAsin = $products->pluck('type', 'asin');
         $typeMargins = $this->typeMargins($asksByAsin, $typeByAsin);
 
@@ -186,6 +193,41 @@ class DealFundingService
             'reference_price' => $referencePrice,
             'tiers' => $tiers,
         ];
+    }
+
+    /**
+     * Promotions Amazon ran with our funding, shaped like logged asks:
+     * deal price = revenue ÷ units, funding = amount spent ÷ units, cost =
+     * what Amazon paid us per unit in the week the promotion started.
+     *
+     * @param  Collection<string, mixed>  $costByAsin  products.cost, the fallback
+     * @return Collection<int, object>
+     */
+    public function promotionAsks(Collection $costByAsin): Collection
+    {
+        $promotions = DB::table('promotion_performance')
+            ->where('units_sold', '>', 0)->where('amount_spent', '>', 0)->where('revenue', '>', 0)->whereNotNull('start_at')
+            ->whereNotIn('type', ['COUPON', 'PROMO_CODE'])
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'CANCELED'))
+            ->get(['id', 'asin', 'promotion_name', 'start_at', 'units_sold', 'revenue', 'amount_spent']);
+        if ($promotions->isEmpty()) {
+            return collect();
+        }
+        $weekly = DB::table('amazon_weekly_costs')->whereIn('asin', $promotions->pluck('asin')->unique()->all())->where('shipped_units', '>', 0)
+            ->where('period_end', '>=', substr((string) $promotions->min('start_at'), 0, 10))
+            ->get(['asin', 'period_start', 'period_end', 'shipped_units', 'shipped_cogs'])->groupBy('asin');
+
+        return $promotions->map(function ($p) use ($weekly, $costByAsin) {
+            $day = substr((string) $p->start_at, 0, 10);
+            $week = $weekly->get($p->asin, collect())->first(fn ($w) => $w->period_start <= $day && $w->period_end >= $day);
+            $cost = $week !== null ? (float) $week->shipped_cogs / (int) $week->shipped_units : ($costByAsin[$p->asin] ?? null);
+
+            return $cost === null ? null : (object) [
+                'id' => 'promotion-'.$p->id, 'asin' => $p->asin, 'event_name' => (string) $p->promotion_name, 'event_date' => $day,
+                'deal_price' => round((float) $p->revenue / (int) $p->units_sold, 2), 'funding_per_unit' => round((float) $p->amount_spent / (int) $p->units_sold, 2),
+                'cost_at_time' => round((float) $cost, 2), 'source' => 'promotion',
+            ];
+        })->filter()->values();
     }
 
     /** @return array{0: ?float, 1: ?string, 2: ?int} margin, source ('sku'|'type'|'default'), number of asks it's based on */

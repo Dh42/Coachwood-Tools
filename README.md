@@ -461,6 +461,14 @@ Phase 4, batch 1 (`docs/phase-4-plan.md`; decisions 2026-12-01). Eight rules (sp
 - **Tasks:** `incidents:evaluate` (daily 11:40 UTC), `incidents:digest` (07:30 Toronto, to every admin or `CONTROL_CENTRE_DIGEST_TO`; sends nothing while every rule is in shadow), `control-centre:summarize` (off until the `control-centre` group moves; the nightly AI summary on each product card).
 - **Products tab:** the old VC Birdseye's cards, ported onto this app's tables (`App\Services\ControlCentre\ProductCards`).
 
+### Deductions Tracker and promotion actuals (`/tools/deductions-tracker`)
+
+Phase 4, batch 2 (`docs/phase-4-plan.md`; spec 12.1, 12.2, 12.5). What Amazon actually paid and deducted, by month and category, against Net Realized Price's rate boxes, and each deduction's dispute status.
+- **Code:** `App\Deductions` (`RemittancePuller` for the Finance Remittance API 2026-03-17, `RemittanceUploadParser` for the Vendor Central export, `Categorizer` with the admin-editable `deduction_rules`, `RemittanceStore`, `DeductionStats`) and `App\Promotions\PromotionPuller` (the promotion and coupon performance reports).
+- **Tasks:** `deductions:pull` (daily 08:40 UTC, the last 60 days; `--days=365` once for the year the API keeps) and `promotions:pull` (daily 08:00 UTC, promotions that started in the last 60 days; `--days=730` once). Both only read, and print counts, never amounts.
+- **Where it feeds:** actual rates under Net Realized Price's rate boxes; promotions and coupons as demand events (`amazon_promotion`, `amazon_coupon`, seen after the fact, so they never lift a forecast); funded promotions as asks in Deal Funding's margin; the Control Centre's ninth rule, deduction anomaly, and the data reliability rule's check on both pulls.
+- **Who:** anyone with access records a dispute status and note. Only admins change a line's category, the rules, or upload an export.
+
 ### Shared product lists
 
 `products` (Vendor Central, .ca), its product groups, case packs and catalog attributes, and `sc_products` (Seller Central, US) are copies of the old app's tables. `legacy:import-products` mirrors them, IDs included, and runs daily at 00:30 UTC as the "Products Sync From Old App" task.

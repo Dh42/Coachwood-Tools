@@ -1701,4 +1701,20 @@
         border-color: var(--accent);
         background: var(--accent-soft);
     }
+
+    /* Deductions Tracker (Phase 4, batch 2): compact controls inside table rows. */
+    .input-sm,
+    .select-sm {
+        height: var(--control-height-sm);
+        font-size: var(--text-xs);
+    }
+
+    .dt-note {
+        width: 12rem;
+    }
+
+    .table td.dt-wrap {
+        white-space: normal;
+        min-width: 14rem;
+    }
 }

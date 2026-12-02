@@ -6,7 +6,7 @@
 @php
     use App\Models\DemandEvent;
 
-    $sources = ['price_monitor' => __('Pricing Intelligence'), 'deal_funding' => __('Deal Funding'), 'manual' => __('Added here')];
+    $sources = ['price_monitor' => __('Pricing Intelligence'), 'deal_funding' => __('Deal Funding'), 'amazon_promotion' => __('Amazon promotion report'), 'amazon_coupon' => __('Amazon coupon report'), 'manual' => __('Added here')];
     $types = ['deal' => __('Deal'), 'coupon' => __('Coupon'), 'price_event' => __('Price drop'), 'prime_day' => __('Prime Day'), 'other' => __('Other')];
     $today = now()->toDateString();
 @endphp

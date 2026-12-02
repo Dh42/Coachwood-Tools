@@ -14,6 +14,10 @@ use Illuminate\Support\Facades\DB;
  *   at least half the successful checks showed one
  * - Deal Funding's asks: the week of each event date, known ahead, so the
  *   forecast may lift that week
+ * - Amazon's promotion and coupon reports (spec 12.2, promotion actuals):
+ *   each promotion or coupon on each ASIN, unless cancelled. Seen after the
+ *   fact, like price events, so they keep a week out of the baseline but
+ *   never lift a forecast
  *
  * Each source's events are replaced as a set, so a removed ask or a changed
  * event follows. Manual events are never touched. Confirmations survive.
@@ -24,7 +28,7 @@ final class DemandEventSync
     public function sync(): array
     {
         $asinByProduct = DB::table('products')->whereNotNull('asin')->pluck('asin', 'id');
-        $rows = ['price_monitor' => [], 'deal_funding' => []];
+        $rows = ['price_monitor' => [], 'deal_funding' => [], 'amazon_promotion' => [], 'amazon_coupon' => []];
 
         foreach (DB::table('price_events')->get(['id', 'product_id', 'first_new_observed_at', 'ended_at', 'last_observed_at', 'depth_pct', 'province_scope']) as $e) {
             $asin = $asinByProduct[$e->product_id] ?? null;
@@ -72,6 +76,24 @@ final class DemandEventSync
             ];
         }
 
+        foreach (DB::table('promotion_performance')->whereNotNull('start_at')->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'CANCELED'))
+            ->get(['id', 'promotion_id', 'asin', 'promotion_name', 'type', 'start_at', 'end_at', 'units_sold']) as $p) {
+            $name = (string) $p->promotion_name;
+            $rows['amazon_promotion']['promotion:'.mb_substr($p->promotion_id, 0, 40).':'.$p->asin] = [
+                'asin' => $p->asin, 'event_type' => self::promotionType((string) $p->type, $name),
+                'start_date' => substr((string) $p->start_at, 0, 10), 'end_date' => substr((string) ($p->end_at ?? $p->start_at), 0, 10), 'depth_pct' => null,
+                'note' => mb_substr('Amazon promotion'.($name !== '' ? ' "'.$name.'"' : '').($p->type ? ' ('.$p->type.')' : '').', '.$p->units_sold.' unit(s)', 0, 255),
+            ];
+        }
+        foreach (DB::table('coupon_performance')->whereNotNull('start_at')->get(['coupon_id', 'asin', 'coupon_name', 'start_at', 'end_at', 'discount_type', 'discount_amount', 'redemptions']) as $c) {
+            $rows['amazon_coupon']['coupon:'.mb_substr($c->coupon_id, 0, 40).':'.$c->asin] = [
+                'asin' => $c->asin, 'event_type' => 'coupon',
+                'start_date' => substr((string) $c->start_at, 0, 10), 'end_date' => substr((string) ($c->end_at ?? $c->start_at), 0, 10),
+                'depth_pct' => $c->discount_type === 'PERCENT_OFF_LIST_PRICE' && $c->discount_amount !== null ? min(99.9, (float) $c->discount_amount) : null,
+                'note' => mb_substr('Amazon coupon'.($c->coupon_name ? ' "'.$c->coupon_name.'"' : '').', '.(int) $c->redemptions.' redemption(s)', 0, 255),
+            ];
+        }
+
         $written = [];
         DB::transaction(function () use ($rows, &$written) {
             foreach ($rows as $source => $events) {
@@ -88,5 +110,16 @@ final class DemandEventSync
         });
 
         return $written;
+    }
+
+    /** Amazon's promotion type as a demand event type. */
+    public static function promotionType(string $type, string $name): string
+    {
+        return match (true) {
+            str_contains(mb_strtolower($name), 'prime day') || str_contains(mb_strtolower($name), 'prime big deal') => 'prime_day',
+            $type === 'COUPON' => 'coupon',
+            $type === 'PROMO_CODE' => 'other',
+            default => 'deal',
+        };
     }
 }

@@ -201,7 +201,7 @@
                                 {{ $pct($row['target_margin']) }}
                                 @if ($row['margin_source'])
                                     @php $b = $sourceBadge[$row['margin_source']]; @endphp
-                                    <div><x-status-badge :tone="$b['tone']" :icon="false" :title="$row['margin_basis'] ? trans_choice(':count ask|:count asks', $row['margin_basis'], ['count' => $row['margin_basis']]) : null">{{ $b['label'] }}</x-status-badge></div>
+                                    <div><x-status-badge :tone="$b['tone']" :icon="false" :title="$row['margin_basis'] ? trans_choice(':count ask or promotion|:count asks and promotions', $row['margin_basis'], ['count' => $row['margin_basis']]) : null">{{ $b['label'] }}</x-status-badge></div>
                                 @endif
                             </td>
                             @foreach ($row['tiers'] as $t)

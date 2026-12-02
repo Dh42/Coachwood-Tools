@@ -7,6 +7,63 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-12-02: Phase 4 batch 2, the Deductions Tracker and promotion actuals
+
+### What changed
+- **Before this batch, on the server (verified live, from Lesley):**
+  - `incidents:evaluate` ran cleanly (8 rules, 124 signals, 81 incidents, 3.8 s, 38 MB);
+  - the scanner switch (`cutover:move pricing`) and the `control-centre` move are done.
+- **Sources (from docs):** Amazon's published models, read from `amzn/selling-partner-api-models`:
+  - the Finance Remittance API 2026-03-17 (`financeRemittance-2026-03-17.json`);
+  - the promotion report (`promotionReport.json`) and the vendor coupon report (`vendorCouponReport.json`).
+  - Their fields are listed in `docs/phase-4-plan.md`.
+- **Deductions Tracker** (`/tools/deductions-tracker`), spec 12.1:
+  - **Pull:** `deductions:pull` reads payments and their lines through the read-only client.
+  - **Categories:** each line gets a category from admin-editable rules.
+  - **Disputes:** a deduction starts undisputed, except co-op and advertising, which start accepted.
+  - **Page:** five tabs, covering rates by month and category, actual against modelled rates, undisputed lines by age, every line, the rules, and the sources.
+  - **Upload:** the Vendor Central export is the fallback. Its columns are matched by name, and a file with unknown columns is refused with the columns it has.
+- **Promotion actuals** (spec 12.2):
+  - `promotions:pull` saves both reports, one row per promotion (or coupon) and ASIN.
+  - `forecast:sync-demand-events` writes them as `amazon_promotion` and `amazon_coupon` events. These are not planned sources.
+  - Deal Funding counts each funded promotion as an ask.
+- **Net Realized Price** (spec 12.5): each rate box shows its actual rate over the last 3 complete months.
+- **Control Centre:**
+  - **New rule, deduction anomaly:** flags a month's category rate jump and shortages or chargebacks nobody disputed. It starts in shadow.
+  - **Data reliability rule, version 2:** also flags the two pulls when they're overdue.
+- **Tasks:** `promotions:pull` (08:00 UTC) and `deductions:pull` (08:40 UTC), both on.
+
+### Tests
+- All 1,557 pass in parallel on SQLite.
+- The new and touched folders (Deductions, Promotions, ControlCentre, Tools, Forecast) also pass on MariaDB.
+- Pint is clean and the build passes.
+- **New:** 17 tests.
+
+### Verified, from docs, assumed
+- **Verified locally:**
+  - **Speed at volume:** under 256M, a year of made-up payments (365 payments, 14,600 lines, rolled back) was evaluated in 0.7 s at 56 MB. Re-sorting categories took 0.9 s.
+  - **Browser:** headless Chrome, at 1440 and 390 px, with made-up payments that were deleted afterwards. It covered the five tabs, Net Realized Price, Deal Funding and the Control Centre rules: no overflow and no JS errors. A dispute was saved with real input.
+- **Assumed** (the plan's batch 2 list):
+  - Amazon's line descriptions, so the starting category rules are guesses;
+  - a 30-day dispute window;
+  - the rate base is the invoices paid;
+  - co-op and advertising start as accepted.
+- **Not checked live:**
+  - the real remittance descriptions and how many lines fall into "other";
+  - the size of a year's pull.
+
+### Open questions
+- Should the digest also go to Slack? (Unchanged; email only.)
+
+### Next step
+Lesley pushes (the deploy migrates), then on the server:
+1. `$PHP deductions:pull --days=365`;
+2. `$PHP promotions:pull --days=730`;
+3. `$PHP forecast:sync-demand-events`;
+4. paste the output.
+
+Then look at the Categories tab: add a rule for each large "no rule matches" description.
+
 ## 2026-12-01: Phase 4 batch 1, the Control Centre
 
 ### What changed

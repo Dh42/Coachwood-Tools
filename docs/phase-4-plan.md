@@ -1,6 +1,6 @@
 # Phase 4: exceptions and deductions
 
-Status: **batch 1 built 2026-12-01**. Scope is set by "2026-12-01: Phase 4 scope" in `docs/decisions.md`. Spec sections 11, 12.1, 12.2, 12.5 (Net Realized Price) and 7.6.
+Status: **batch 1 built 2026-12-01; batch 2 built 2026-12-02**. Scope is set by "2026-12-01: Phase 4 scope" in `docs/decisions.md`. Spec sections 11, 12.1, 12.2, 12.5 (Net Realized Price) and 7.6.
 
 ## Batches
 
@@ -67,6 +67,66 @@ The engine reads only this app's data and starts at once, in shadow. The product
   - With the last week of sales marked complete inside a transaction that was rolled back, every rule ran: 1.8 s, 50 MB.
   - The copy's sales are old, so the stock-out and forecast rules found nothing there.
 - **Headless Chrome:** the three tabs and an incident at 1440 and 390 px, with no JS errors and no page overflow. The Below COGS tile was clicked with real input.
+
+## Batch 2: what is built
+
+| Part | Where |
+| --- | --- |
+| Tables: `remittances`, `remittance_lines`, `deduction_rules`, `deduction_uploads`, `finance_pulls`, `promotion_performance`, `coupon_performance`; deduction anomaly columns on `exception_params` | migration `2026_12_17_000001` |
+| Payments and their lines from the Finance Remittance API | `App\Deductions\RemittancePuller`, `deductions:pull` |
+| The Vendor Central export, the fallback | `App\Deductions\RemittanceUploadParser`, the Sources tab |
+| Categories, carried-over disputes, re-sorting after a rule change | `Categorizer`, `RemittanceStore` |
+| Rates by month and category, actual rates per rate box, undisputed lines | `App\Deductions\DeductionStats` |
+| Promotion and coupon reports | `App\Promotions\PromotionPuller`, `promotions:pull` |
+| Promotions as demand events, and as asks for Deal Funding's margin | `DemandEventSync`, `DealFundingService::promotionAsks()` |
+| Actual rates beside Net Realized Price's rate boxes | `NrpController`, the overview tab |
+| Deduction anomaly (the ninth rule built), and data reliability version 2 | `App\Incidents\Rules\DeductionAnomalyRule`, `DataReliabilityRule` |
+| Deductions Tracker page | `DeductionsTrackerController` |
+
+### What Amazon returns (from docs)
+
+Read 2026-12-02 from `amzn/selling-partner-api-models`.
+
+- **Finance Remittance 2026-03-17:**
+  - **`getRemittanceHeaders`:** `marketplaceId` is required. `startDate` and `endDate` cover at most 90 days, and no earlier than a year ago. Results are paged by `nextToken`. Each header has `uniquePaymentId`, `paymentNumber`, `paymentDate`, `paymentAmount`, `remittanceStatus` (`IN_PROGRESS`, `SUCCESSFUL` or `FAILED`), `lineItemCount` and the vendor codes.
+  - **`getRemittance`:** line items are paged by `nextTokenForLineItems`. Each item has `invoiceNumber`, `invoiceIssueDate`, `invoiceType`, `description`, `paymentTerms`, `totalAmount` (with tax), `netAmountPaid` (with `TermsDiscountTaken`) and `withholdingAmount`.
+  - **Amounts:** `{currencyCode, currencyAmount}`. Amazon names no line types, so a line's sign and description are all there is.
+- **`GET_PROMOTION_PERFORMANCE_REPORT`:**
+  - Options are `promotionStartDateFrom` and `promotionStartDateTo`, up to two years back.
+  - The report has `promotions[]`, each with type, status, dates and totals, and `includedProducts[]` per ASIN (units, revenue, `productAmountSpent`, the vendor's funding).
+- **`GET_COUPON_PERFORMANCE_REPORT`** (the vendor schema):
+  - Options are `campaignStartDateFrom` and `campaignStartDateTo`.
+  - The report has `campaigns[]`, then `coupons[]`, with clips, redemptions, `totalDiscount` and `budgetSpent` per coupon, then `asins[]` with the discount type and amount. The money figures aren't split by ASIN.
+
+### Batch 2 assumptions `[A]`
+
+10. **Categories:**
+    - A line Amazon paid (zero or positive) is a payment.
+    - A negative line is a deduction, sorted by the first matching rule. The 16 starting rules are common Vendor Central wordings, not Amazon's documentation, and an admin edits them on the Categories tab.
+    - A deduction no rule matches is "other", and the tab lists those by amount.
+11. **Rate base:** a category's rate is its deductions ÷ the invoices Amazon paid in the same payment months. Early pay is the terms discount Amazon took on paid invoices. Net Realized Price's comparison uses the last 3 complete months.
+12. **Dispute status:**
+    - Shortages, chargebacks, returns and other start as "not disputed". Co-op and advertising start as "accepted", since they're in the vendor terms.
+    - Anyone with access records a status and note. Only admins change a category, the rules or upload.
+    - A status someone set survives a re-read and an upload being replaced by the API's copy.
+13. **Deduction anomaly:**
+    - **Rate jump:** a category's last complete month is at least 50% and 0.5 points above its average over the previous 6 months (3 or more with paid invoices), and the excess is at least $250. The excess is both the realized loss and the weighted exposure.
+    - **Dispute clock:** shortages and chargebacks not disputed 21 days after payment, against a 30-day dispute window. Inside the window the amount is weighted exposure; past it, realized loss.
+14. **Promotion actuals:**
+    - A promotion that isn't cancelled is a demand event of its type (deal, coupon, Prime Day by name), seen after the fact, so it keeps the week out of the baseline and never lifts a forecast.
+    - A funded promotion is an ask for Deal Funding: the deal price is revenue ÷ units, and the funding is the amount spent ÷ units. The cost is what Amazon paid us per unit that week, else the product's cost.
+15. **Pulls:** remittances are read for the last 60 days daily. Fetched again only when new, not yet `SUCCESSFUL`, or the status or line count changed. Promotion reports cover promotions that started in the last 60 days, up to 180 days per report.
+
+### Batch 2: verified locally
+
+- **Tests:**
+  - 17 new: 4 for the pull, 6 for the page, 4 for promotions, 3 for the rule.
+  - The full suite (1,557) passes on SQLite.
+  - The new and touched folders pass on MariaDB.
+- **Under 256M:** a year of made-up payments (365 payments, 14,600 lines) was saved in 20 s. The stats took 0.07 s, re-sorting 0.9 s, and every rule 0.7 s, at 56 MB. All of it was rolled back.
+- **Headless Chrome:**
+  - The five tabs, Net Realized Price, Deal Funding and the Control Centre rules, at 1440 and 390 px: no overflow and no JS errors.
+  - A dispute was saved with real input. The made-up payments were deleted afterwards.
 
 ## Questions (defaults in use)
 
