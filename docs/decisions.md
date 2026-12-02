@@ -2,6 +2,14 @@
 
 Each entry records a decision that replaces or adds to a default in `docs/build-spec.md`. Where this file and the spec differ, this file wins. Newest first.
 
+## 2026-12-01: the Amazon.ca scanner switch
+
+Lesley, answering one question before the `pricing` group moves.
+
+| Topic | Decision | Replaces |
+| --- | --- | --- |
+| The old app's VC Birdseye after the scanner switch | **Accept frozen prices.** The switch goes ahead at the end of Phase 3. Birdseye reads the old app's `price_checks`, so its prices stay at the switch day until Birdseye moves in Phase 4. Nothing is built for it now | Phase 2 plan section 6, which listed Birdseye among the old tools that would go stale |
+
 ## 2026-11-30: Phase 3 batch 5, the new forecast engine
 
 Lesley, answering four questions before batch 5 was built.

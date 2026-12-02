@@ -7,6 +7,17 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-12-01: the scanner switch, ready to run
+
+- **Decision:** Lesley accepts that the old app's VC Birdseye keeps its prices from the switch day until Phase 4 (`docs/decisions.md`, 2026-12-01).
+- **What changed:** the `pricing` group's after-move steps in `config/cutover.php`:
+  - Switch on both `pricing:scan` tiers, and leave the ported `price-monitor:scan` off.
+  - Move the near-cost alert: off in the old app, then on here, so it's sent once.
+  - Note the Birdseye freeze.
+- **Built already (Phase 2 step 8):** the tiers, the page ceiling, the `pricing` cutover group, and `compare:price-monitor`. **Assumed:** the server's scan works on live Amazon.ca pages. It's only been tested on saved pages.
+- **Tests:** cutover tests pass; config only.
+- **Next step:** Lesley pushes, then switches the old app's scan, near-cost alert and Price Monitor off, runs `cutover:move pricing`, and then follows the after-move steps it prints. After the first tier A and tier B scans, check Pricing Intelligence's parser health and the scan run counts.
+
 ## 2026-11-30: batch 5 CI fix
 
 - **What changed:** the event sync test expected the price event and Deal Funding ask to have id 1. On the CI MariaDB leg, ids keep counting after earlier tests roll back, so the test now uses the inserted ids. A test bug only; the app code is unchanged.

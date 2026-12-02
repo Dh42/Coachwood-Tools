@@ -180,7 +180,9 @@ return [
             'task_prefixes' => ['price-monitor:', 'pricing:'],
             'after_move' => [
                 'In Admin > Scheduler, switch off `legacy:import-price-monitor` (it refuses now anyway).',
-                'Only one app may scan Amazon.ca: check that the old app\'s `price-monitor:scan` is off, then switch on `pricing:scan` here.',
+                'Only one app may scan Amazon.ca: check that the old app\'s `price-monitor:scan` is off, then switch on `pricing:scan --tier=A` and `pricing:scan --tier=B` here. Leave this app\'s `price-monitor:scan` off: the two tiers replace it.',
+                'Check that the old app\'s `price-monitor:near-cost-alert` is off, then switch on `price-monitor:near-cost-alert` here, so the alert is sent once.',
+                'The old app\'s VC Birdseye keeps its prices from the switch day until it moves in Phase 4 (decision 2026-12-01).',
             ],
         ],
     ],
