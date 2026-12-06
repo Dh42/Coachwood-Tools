@@ -25,6 +25,7 @@ class ForecastParams extends Model
             'gate_overall_pct' => 'float', 'gate_lead_time_pct' => 'float', 'gate_no_harm_pct' => 'float',
             'gate_bias_portfolio_pct' => 'float', 'gate_bias_family_pct' => 'float', 'gate_big_sellers_pct' => 'float',
             'major_family_revenue_pct' => 'float', 'gate_stability_runs' => 'integer', 'gate_po_pct' => 'float',
+            'po_arrival_days' => 'integer', 'stock_horizon_days' => 'integer',
         ];
     }
 

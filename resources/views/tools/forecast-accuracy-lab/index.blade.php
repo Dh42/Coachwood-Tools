@@ -13,6 +13,7 @@
         'scores' => __('Accuracy'),
         'gates' => __('Gates and live model'),
         'forecasts' => __('Forecasts'),
+        'stock' => __('Stock risk'),
         'events' => __('Demand events'),
         'supply' => __('Supply export'),
     ];

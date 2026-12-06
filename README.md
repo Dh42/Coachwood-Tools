@@ -468,6 +468,12 @@ Phase 3, batch 5 (`docs/phase-3-batch-5-plan.md`; decisions 2026-11-30). The new
 - **Tasks:** `forecast:sync-demand-events` (daily 11:05 UTC), `forecast:backtest` (Mondays 11:10), `forecast:run` (Mondays 11:20). `po:forecast-run` at 11:30 then feeds the live model's weekly forecast, and case packs, to the corrected simulator (spec 9.3 changes 4 and 5); while `flat90` is live the flat velocity is the demand.
 - **Demand events:** filled from Pricing Intelligence's price events and coupon or deal badges, and Deal Funding's asks. Anyone with access can add a planned event on the Lab. A large unconfirmed one is left out of the live model's runs once a model other than `flat90` is live.
 - **Supply export:** CSV or XLSX from the Lab: Amazon wholesale units per ASIN per month, mean, low and high, from the latest live PO forecast run, with the model and run on the first row (spec 9.5).
+- **Stock risk (spec 9.4, shadow):** a Lab tab, `App\Forecast\Engine\StockRisk`.
+  - It walks each product's Amazon on-hand units forward a day at a time on the live model's latest forecast.
+  - It credits only Acknowledged open POs, on ship-window end plus `po_arrival_days` (35). POs whose expected arrival has passed are dropped, as Stock Forecast does.
+  - It reports the first day the balance goes negative, up to `stock_horizon_days` (90). Both settings are `forecast_params` columns.
+  - Stock Forecast's latest verdict is shown beside it, flagged where the two differ.
+  - Nothing is stored and Stock Forecast is unchanged.
 
 ### Control Centre and the exception engine (`/tools/control-centre`)
 

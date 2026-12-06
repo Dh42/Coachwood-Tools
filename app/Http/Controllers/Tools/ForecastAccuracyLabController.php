@@ -6,6 +6,7 @@ use App\Forecast\Engine\Backtester;
 use App\Forecast\Engine\DemandEngine;
 use App\Forecast\Engine\Gates;
 use App\Forecast\Engine\PoScorer;
+use App\Forecast\Engine\StockRisk;
 use App\Forecast\Engine\SupplyExport;
 use App\Http\Controllers\Controller;
 use App\Models\DemandEvent;
@@ -24,13 +25,14 @@ use Symfony\Component\HttpFoundation\Response;
  * Forecast Accuracy Lab (Phase 3, batch 5; spec 9.6, 9.7, 9.5): the
  * backtest scores by model, horizon and family; the gates and the live
  * model (an admin switches it, decision 2026-11-30); each model's latest
- * forecast per ASIN; demand events; the supply export.
+ * forecast per ASIN; stock risk on the live model (spec 9.4, shadow);
+ * demand events; the supply export.
  */
 class ForecastAccuracyLabController extends Controller
 {
-    public const TABS = ['scores', 'gates', 'forecasts', 'events', 'supply'];
+    public const TABS = ['scores', 'gates', 'forecasts', 'stock', 'events', 'supply'];
 
-    public function __construct(private readonly Gates $gates, private readonly SupplyExport $supply) {}
+    public function __construct(private readonly Gates $gates, private readonly SupplyExport $supply, private readonly StockRisk $stockRisk) {}
 
     public function index(Request $request): View
     {
@@ -45,6 +47,7 @@ class ForecastAccuracyLabController extends Controller
             'scores' => $this->scores($request, $backtest),
             'gates' => $this->gatesTab($backtest, $params),
             'forecasts' => $this->forecasts($request, $latestRuns),
+            'stock' => ['risk' => $this->stockRisk->build()],
             'events' => $this->events($params),
             'supply' => ['export' => $this->supply->build()],
         });

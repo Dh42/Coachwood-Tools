@@ -41,7 +41,7 @@ Every number is a `forecast_params` column, versioned like `po_forecast_params`.
 
 ## Not in this batch
 
-- **Spec 9.4:** Stock Forecast as a walk-forward on the engine. Stock Forecast moved as is (decision 2026-11-29).
+- **Spec 9.4:** Stock Forecast as a walk-forward on the engine. Stock Forecast moved as is (decision 2026-11-29). *Built in shadow on 2026-12-05 as the Lab's Stock risk tab; see `docs/context.md`.*
 - **Spec 9.3 changes 6 to 8:** one result for algorithmic, bulk and new-product, the month split and the completeness gate. Sales-In already shows the split and splits weeks by day. PO runs already refuse with missing data (B.1).
 - **Spec 9.3 change 10:** low-margin suppression stays a hypothesis.
 - **Spec 9.2:** the Shopify history as a seasonal prior isn't used.

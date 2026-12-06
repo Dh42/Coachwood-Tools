@@ -7,6 +7,46 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-12-05: stock risk on the forecast engine (spec 9.4), in shadow
+
+### What changed
+- **Before this, verified live:** Lesley committed step 6 and the capability registry together as `cc13d73` and pushed. CI passed. The `11ce174` (deductions tracker) CI run passed on 2026-12-02 but no Release run followed it, so `release` stayed on `c583a0a`. The Release run for `cc13d73` then passed, and `release` is now at `cc13d73`, so both commits deploy together.
+- **Server queue:** `docs/server-queue.md` is new. It is the one ordered list of server commands and in-app reviews waiting for a deploy. Lesley runs it all at once, and finished items move here. It now holds the deductions tracker's, step 6's and the registry's steps.
+- **Why this next:** it is the last unbuilt item in the spec. The screen inventory is complete: the Costco value guard (D3) and the Zendesk sidebar were dropped by decision. The 9.4 walk-forward had been left "until the new engine", and the engine is now built.
+- **Stock risk** (`App\Forecast\Engine\StockRisk`; Forecast Accuracy Lab, "Stock risk" tab). It reuses Stock Forecast's walk with three changes from spec 9.4:
+  - **demand:** the live model's latest weekly forecast, a week's mean over 7 a day, instead of the 30-day average;
+  - **POs:** only confirmed (Acknowledged) POs are credited;
+  - **arrival:** the lead time is a parameter.
+  It keeps the old rule of dropping POs whose estimated arrival has passed. Stock Forecast's latest verdict sits beside it, with "differs" where one says at risk and the other OK.
+- **New settings:** `forecast_params.po_arrival_days` (35) and `stock_horizon_days` (90), versioned with the rest.
+- Nothing is stored and nothing is replaced. Stock Forecast and its daily run are unchanged.
+
+### Tests
+- All 1,580 pass in parallel on SQLite. Pint is clean and the build passes.
+- **New:** `StockRiskTest`, 4 tests: the walk with confirmed, unconfirmed and stale POs; the two settings; no demand and the forecast's end; the tab.
+- **MariaDB 10.11.14** (a throwaway container, now stopped):
+  - the migration ran, rolled back and ran again;
+  - the forecast, Lab and Stock Forecast tests pass (55/55).
+- **Query plan (MariaDB, 819,000 made-up forecast week rows):** reading one run's weeks uses the `(run_id, asin, week_start)` index, 3,900 rows; the latest live run uses `(model_key, origin_date)`. `stock_forecast` is read by `run_date`, as its own page already does; it is about 150 rows a day.
+
+### Verified, from docs, assumed
+- **Verified locally:**
+  - **Headless Chrome:** made-up data in the scratch database, at 1440 and 390 px. The Stock risk, Accuracy and Forecasts tabs showed no page overflow and no JS errors.
+  - **Real input:** filtering on "differs" left 7 of 14 rows; sorting and switching tabs worked.
+  - **Fixed from the screenshots:** the "Not confirmed" column ran off-screen at 1440 px. It is now a line under confirmed POs.
+- **Assumed:**
+  - **Confirmed POs:** "confirmed" (spec 9.4) means Amazon's PO state is Acknowledged. New POs aren't credited, and their units are shown separately. Stock Forecast credits both.
+  - **Where the walk starts:** on the inventory's own date, not today. The days between that date and the forecast's first week use the first week's rate.
+  - **Where it ends:** the walk stops at whichever comes first, the forecast's last week or the horizon.
+- **Not checked live:** how many open POs are New rather than Acknowledged on a normal day, so how far the two verdicts differ in practice.
+
+### Open questions
+- **Replacing Stock Forecast:** should the walk-forward replace Stock Forecast's verdict, and when? That changes what the team looks at, so it is Lesley's call (rule: ask before workflow changes). Default: it stays in shadow on the Lab until asked.
+
+### Next step
+- Lesley commits and pushes. The deploy adds the two settings; there is no new server command.
+- **Added to `docs/server-queue.md`:** look at the Lab's Stock risk tab after the queue has run.
+
 ## 2026-12-04: the capability registry page
 
 ### What changed
