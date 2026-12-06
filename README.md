@@ -333,11 +333,18 @@ Rebuilt from the Amazon.ca Price Monitor (Phase 2, `docs/phase-2-plan.md`; decis
   - **Full replay:** `pricing:events --all` replays everything. It sends no email, and is what to run after changing a threshold.
   - **Product timeline:** `/products/{id}` shows the price per province, with the events shaded.
 - **Offers** (`pricing:offers-scan --tier=A` daily, `--tier=all` Mondays and Thursdays): every offer on each listing from the offers API, stored with seller IDs only. It's read-only, loads no Amazon.ca page, and is on now.
-- **Attribution:** each event lists what it is consistent with:
-  - a deal badge, coupon or promotion on Amazon's page
-  - another seller at or below Amazon's new price in the 48 hours before
+- **Attribution** (version `a2`, stored on each event as `attribution_version`): each event lists what it is consistent with:
+  - a deal badge, coupon or promotion on Amazon's page, or a promotion or coupon from Amazon's reports, or a Deal Funding ask;
+  - another seller at or below Amazon's new price in the 48 hours before;
+  - a retailer price within $0.50 or 2% of Amazon's new price, seen in the 72 hours before, through a verified exact match (or per unit, through an equivalent-pack match);
+  - aged stock at Amazon (aged 90+ day units at least 25% of on hand).
 
-  Each is rated strong, moderate or weak. Retailer prices come after Phase 2, and aged inventory after Phase 1.
+  Each is rated strong, moderate or weak, and only candidates of different kinds compete. The thresholds are versioned columns on `price_event_params`. After deploying a change to attribution, `pricing:events --all --no-alerts` recomputes it for every event.
+- **Retailer prices** (`/retailers`; Phase 2 step 6, `docs/phase-2-step-6-plan.md`):
+  - **BioSteel Shopify:** `pricing:retail-prices` (daily 09:45 UTC) reads every active variant's price and compare-at price, read-only, through the BioSteel store's token (it needs `read_products`). It stores one row per price state and suggests matches from SKUs and barcodes.
+  - **Costco:** kept by an admin on the Costco tab or as a CSV. The warehouse and Costco.ca prices are separate listings. There's no value check (D3).
+  - **Any other retailer:** anyone with access adds a price with a URL or a screenshot as evidence, or imports a CSV. Screenshots are kept privately in `storage/app/private/retailer-evidence`.
+  - **Matches:** a person verifies each suggestion as exact, equivalent pack (with the pack ratio) or related, or rejects it. Only verified exact and equivalent-pack matches are used as evidence.
 - **Alerts (shadow):**
   - **Change emails:** `pricing:events` emails alert-level all-provinces drops that open, deepen or close, from the last 48 hours only.
   - **Digest:** `pricing:digest` (07:30 Toronto) sends the open drops and each flagged product's days in its category.
@@ -385,7 +392,16 @@ A view over the ledger (spec 12.4). It shows:
 - failed requests and restated values
 - the daily match with the old app: the Phase 1 gate, 14 green days in a row
 - the latest scan runs
-- the probe's capability registry
+- the probe's capability registry, in summary
+
+### Capability registry (`/tools/data-reliability/capabilities`, `tool.data-reliability`)
+
+What this Amazon.ca account can call, as `amazon:probe` last found it (spec section 6, layer 2). The page lists every capability in the probe's catalog, so one never probed on this server shows as "untested". For each capability it shows:
+- the last result, with Amazon's HTTP status and error code;
+- what in this app relies on it, and whether a feed checks it before each pull;
+- the spec's fallback if it fails (section 8, "To probe").
+
+Each capability's own page lists the fields Amazon returned (filled, empty and zero rates, ranges), the fields it rejected or never filled, and the request. None of these carry ASINs or amounts (decision 2026-11-24). The "used by" list lives in `App\Amazon\Probe\CapabilityRegistry::USES`, and a test keeps its keys in step with `ProbeCatalog`. Read-only: nothing on the page calls Amazon.
 
 ### Catalog Reconciliation (`/tools/catalog-reconciliation`, `tool.catalog-reconciliation`)
 

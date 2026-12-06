@@ -227,6 +227,7 @@
         </x-card>
 
         <x-card :title="__('What this account can call')">
+            <x-slot:actions><a class="btn btn-sm" href="{{ route('tools.data-reliability.capabilities.index') }}">{{ __('Capability registry') }}</a></x-slot:actions>
             @if ($capabilities->isEmpty())
                 <x-empty-state :title="__('No probe results here')" icon="database">{{ __('The probe ran before this app moved to MariaDB, so its results are in docs/context.md (2026-11-26). Run amazon:probe on the server to fill this in.') }}</x-empty-state>
             @else

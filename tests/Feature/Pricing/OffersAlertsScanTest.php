@@ -115,7 +115,8 @@ class OffersAlertsScanTest extends TestCase
         $types = collect(json_decode($event->candidates_json, true))->keyBy('type');
         $this->assertSame('moderate', $types['promotion']['strength'], 'two candidates, so neither is strong');
         $this->assertSame(['moderate', 'overlapping'], [$types['other_seller']['strength'], $types['other_seller']['timing']]);
-        $this->assertSame('not_checked', $types['retailer_price']['status']);
+        $this->assertSame('not_checked', $types['aged_inventory']['status'], 'no Amazon inventory figure, so aged stock is said to be unchecked');
+        $this->assertArrayNotHasKey('retailer_price', $types->all(), 'retailer prices are checked since a2, and none are matched');
         $this->assertSame('moderate', $event->classification);
     }
 

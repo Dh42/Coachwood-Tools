@@ -157,10 +157,11 @@ final class PriceEventSync
 
         // What each event may have matched (step 7), from the evidence there is now.
         foreach (DB::table('price_events')->where('product_id', $productId)->get() as $event) {
-            $attribution = Attribution::for($event);
+            $attribution = Attribution::for($event, $params);
             DB::table('price_events')->where('id', $event->id)->update([
                 'classification' => $attribution['classification'],
                 'candidates_json' => json_encode($attribution['candidates']),
+                'attribution_version' => $attribution['version'],
             ]);
         }
 

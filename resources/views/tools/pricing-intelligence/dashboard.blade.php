@@ -44,6 +44,7 @@
         <x-tour-button id="pm-tour-btn" :steps="$tourSteps" />
         <a class="btn btn-sm" href="{{ route('tools.pricing-intelligence.events.index') }}">{{ __('Price events') }}</a>
         <a class="btn btn-sm" href="{{ route('tools.pricing-intelligence.trends.index') }}">{{ __('Trends') }}</a>
+        <a class="btn btn-sm" href="{{ route('tools.pricing-intelligence.retailers.index') }}">{{ __('Retailer prices') }}</a>
         <a class="btn btn-sm" href="{{ route('tools.pricing-intelligence.alert-settings.index') }}">{{ __('Alert settings') }}</a>
         @if (\App\Cutover\Cutover::hasMoved('products'))
             <a class="btn btn-sm" href="{{ route('tools.products.index') }}">{{ __('Manage products') }}</a>

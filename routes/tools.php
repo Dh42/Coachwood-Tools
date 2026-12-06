@@ -5,6 +5,7 @@ use App\Http\Controllers\Tools\AmazonSalesTracking\ReportController as AmazonSal
 use App\Http\Controllers\Tools\AspTrackerController;
 use App\Http\Controllers\Tools\CdqReportController;
 use App\Http\Controllers\Tools\ControlCentreController;
+use App\Http\Controllers\Tools\DataFoundation\CapabilityRegistryController;
 use App\Http\Controllers\Tools\DataFoundation\CatalogReconciliationController;
 use App\Http\Controllers\Tools\DataFoundation\DataReliabilityController;
 use App\Http\Controllers\Tools\DealFundingController;
@@ -25,6 +26,7 @@ use App\Http\Controllers\Tools\PpmController;
 use App\Http\Controllers\Tools\PriceMonitor\AlertSettingsController as PriceMonitorAlertSettingsController;
 use App\Http\Controllers\Tools\PriceMonitor\DashboardController as PriceMonitorDashboardController;
 use App\Http\Controllers\Tools\PriceMonitor\PriceEventController;
+use App\Http\Controllers\Tools\PriceMonitor\RetailerPriceController;
 use App\Http\Controllers\Tools\PriceMonitor\TrendController as PriceMonitorTrendController;
 use App\Http\Controllers\Tools\ProductController;
 use App\Http\Controllers\Tools\StockForecastController;
@@ -104,6 +106,18 @@ Route::middleware(['auth', 'permission:tool.pricing-intelligence'])
 
         Route::get('/events', [PriceEventController::class, 'index'])->name('events.index');
         Route::get('/products/{product}', [PriceEventController::class, 'timeline'])->name('timeline');
+
+        // Retailer prices and matching (Phase 2 step 6).
+        Route::get('/retailers', [RetailerPriceController::class, 'index'])->name('retailers.index');
+        Route::post('/retailers/prices', [RetailerPriceController::class, 'storeEntry'])->name('retailers.prices.store');
+        Route::post('/retailers/prices/import', [RetailerPriceController::class, 'importEntries'])->name('retailers.prices.import');
+        Route::get('/retailers/prices/{observation}/evidence', [RetailerPriceController::class, 'evidence'])->whereNumber('observation')->name('retailers.prices.evidence');
+        Route::post('/retailers/costco', [RetailerPriceController::class, 'saveCostco'])->name('retailers.costco.save');
+        Route::post('/retailers/costco/import', [RetailerPriceController::class, 'importCostco'])->name('retailers.costco.import');
+        Route::post('/retailers/matches', [RetailerPriceController::class, 'storeMatch'])->name('retailers.matches.store');
+        Route::post('/retailers/matches/{match}/verify', [RetailerPriceController::class, 'verifyMatch'])->whereNumber('match')->name('retailers.matches.verify');
+        Route::post('/retailers/matches/{match}/reject', [RetailerPriceController::class, 'rejectMatch'])->whereNumber('match')->name('retailers.matches.reject');
+        Route::post('/retailers/matches/{match}/end', [RetailerPriceController::class, 'endMatch'])->whereNumber('match')->name('retailers.matches.end');
 
         Route::get('/trends', [PriceMonitorTrendController::class, 'index'])->name('trends.index');
         Route::get('/trends/drilldown', [PriceMonitorTrendController::class, 'drilldown'])->name('trends.drilldown');
@@ -192,6 +206,8 @@ Route::middleware(['auth', 'permission:tool.data-reliability'])
     ->group(function () {
         Route::get('/', [DataReliabilityController::class, 'index'])->name('index');
         Route::post('/coverage/{coverage}/release', [DataReliabilityController::class, 'release'])->whereNumber('coverage')->name('release');
+        Route::get('/capabilities', [CapabilityRegistryController::class, 'index'])->name('capabilities.index');
+        Route::get('/capabilities/{key}', [CapabilityRegistryController::class, 'show'])->where('key', '[a-z0-9_.]+')->name('capabilities.show');
     });
 
 Route::middleware(['auth', 'permission:tool.catalog-reconciliation'])

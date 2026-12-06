@@ -9,6 +9,8 @@ Status: **approved by Lesley on 2026-11-29,** with the answers in section 9.
 
 Gate item 3 ("Retailers") is dropped. Steps 1 to 5, 7 and 8 are built; what remains is the gate (section 7).
 
+**Step 6 built 2026-12-03,** with attribution version `a2`: see `docs/phase-2-step-6-plan.md`.
+
 Phase 2 replaces the Amazon.ca Price Monitor with Pricing Intelligence (build spec section 10). The old monitor reports each product's state once a day. Pricing Intelligence keeps that view and adds four things:
 - every Amazon price change recorded as an event
 - the other sellers on BioSteel's listings

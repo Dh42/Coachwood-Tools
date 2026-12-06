@@ -7,6 +7,96 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-12-04: the capability registry page
+
+### What changed
+- **Why:** the spec's screen inventory (section 14, Data) lists a capability registry screen, and none existed. The registry was only a three-column summary at the bottom of Data Reliability. Lesley: "go ahead with the next step", to be committed together with step 6.
+- **Page** (`/tools/data-reliability/capabilities`, under the Data Reliability permission, linked from its registry card):
+  - every capability in `ProbeCatalog`, so one never probed here shows as "untested", plus any stored row the catalog has dropped, marked "no longer probed";
+  - counts of pass, partial or empty, can't be used, and not tested, with the last probe time;
+  - per capability: result, HTTP status and Amazon error code for errors, what relies on it, whether a feed checks it before each pull, and the spec's fallback.
+- **Detail page** (`/capabilities/{key}`): the full last result. It shows fields returned with filled, empty and zero rates and ranges, fields rejected or never filled, and the request notes. These are the probe's field stats, which by decision 2026-11-24 carry no ASINs or amounts.
+- **`App\Amazon\Probe\CapabilityRegistry`:**
+  - merges the catalog with `amazon_capabilities`;
+  - `USES` is the hand-written "used by" and fallback list, taken from the code and spec section 8;
+  - `gatedKeys()` is derived from each ingestion source's `capabilityKey()`.
+- No migration, no new permission, no Amazon call.
+
+### Tests
+- All 1,576 pass in parallel on SQLite. Pint is clean and the build passes.
+- **New:** `CapabilityRegistryTest`, 4 tests. One keeps `USES` in step with the probe's catalog and with every feed that checks a capability.
+- **MariaDB:** the new tests and `DataFoundationPagesTest` pass (10/10) on a throwaway MariaDB 10.11.14 container, now stopped.
+
+### Verified, from docs, assumed
+- **Verified locally:**
+  - **Headless Chrome:** 26 made-up probe rows in the scratch SQLite database, at 1440 and 390 px. The list, three detail pages and Data Reliability showed no page overflow and no JS errors.
+  - **Real input:** typing "remittance" in the filter left 2 of 26 rows; sorting by Result worked; clicking a capability opened its page.
+  - **Fixed from the screenshots:** "Used by" and "If it fails" were pushed off-screen at 1440 px, and "HTTP 200" showed under an empty result. The row count moved to the detail page, long cells wrap, and HTTP shows only for errors.
+  - Server and Chrome stopped by PID; ports closed.
+- **Assumed:**
+  - **Access:** the page shares the Data Reliability permission instead of being a separate tool.
+  - **"Used by":** a feed, pull or price-drop explanation that reads the same endpoint or fields. Only two feeds actually check the registry before pulling: the daily inventory feed and the two purchase order feeds.
+- **Not known: what the server's `amazon_capabilities` holds.**
+  - The MariaDB switch emptied it (the "Corrected 2026-12-02" note under step 7).
+  - The only probe run logged since is the re-run of `api.seller_marketplaces` and `api.seller_offers_ca`, in the Phase 2 steps 1 to 3 entry. Both returned 403.
+  - So the page will most likely show those two as "role missing" and the other 23 as "untested". The 2026-11-26 results are in this log.
+
+### Open questions
+- None.
+
+### Next step
+Lesley commits this together with step 6 and pushes. Then on the server, after step 6's three steps:
+- open the registry. If most rows say "untested", run `$PHP amazon:probe` at a quiet hour (about 25 reads, approved 2026-11-24) to fill it, and paste the summary line.
+
+## 2026-12-03: Phase 2 step 6, retailer prices and attribution a2
+
+### What changed
+- **Why now:** Phase 4's rules are in their two weeks in shadow, and Phase 5 waits for that gate. Phase 2 step 6 (retailer prices and matching) was moved "after Phase 2" on 2026-11-29, not dropped, and its choices were made when the Phase 2 plan was approved. Lesley: "continue on with the build, everything is settled".
+- **Plan:** `docs/phase-2-step-6-plan.md`, with the `[A]` assumptions.
+- **Retailer prices** (spec 10.4):
+  - `retailer_listings`, `retailer_product_matches` and `retailer_price_observations`, all behind one `RetailPriceProvider` interface.
+  - **BioSteel Shopify:** `pricing:retail-prices` (daily 09:45 UTC, on) reads active variants read-only through the BioSteel token. It stores one row per price state (first seen, last seen), marks gone variants inactive, and suggests matches from SKU and barcode.
+  - **Costco:** an admin keeps it on a tab or as a CSV. Warehouse and Costco.ca are separate listings.
+  - **Any retailer:** entered by hand with a URL or screenshot, or as a CSV.
+- **Retailers page** (`/tools/pricing-intelligence/retailers`): four tabs (prices, match review, Costco, add prices), linked from the dashboard. A suggestion whose pack sizes differ is preselected as an equivalent pack.
+- **Attribution `a2`** (spec 10.8), stored on each event as `attribution_version`. Three candidates were waiting on later phases, and all three are now checked:
+  - **funded promotions:** Amazon's promotion and coupon reports, and Deal Funding asks;
+  - **retailer prices:** verified exact matches, and equivalent packs per unit;
+  - **aged inventory:** from the daily inventory facts.
+
+  A candidate now competes only with candidates of another kind.
+- **New thresholds:** retailer window, aged share, minimum units and look-back, as `price_event_params` columns.
+- **Tests:** one old assertion changed. It expected retailer prices to be "not checked".
+
+### Tests
+- All 1,572 pass in parallel on SQLite. Pint is clean and the build passes.
+- **New:** 15 tests (7 attribution, 8 sources and page).
+- **MariaDB:** all 1,572 pass in parallel on a throwaway MariaDB 10.11.14 container, and the pricing tests again after the last view change.
+- **Query plans (MariaDB, made-up rows):**
+  - The aged-inventory lookup uses `(fact_date, asin)`: about 2,100 index rows at 150 ASINs over two years, per event.
+  - The retailer price lookup uses `(retailer_listing_id, observed_at)`: 1 row.
+
+### Verified, from docs, assumed
+- **Verified locally:**
+  - **Headless Chrome:** made-up data in a scratch SQLite database, at 1440 and 390 px. Every retailers tab, the Costco edit, events, a timeline and the dashboard: no page overflow and no JS errors.
+  - **Real input:** a typed manual price was saved and listed. A suggested match was verified by clicking. That click verified a 12-pack against a 24 as exact, which led to the equivalent-pack preselection.
+  - Server and Chrome stopped by PID; ports closed.
+- **From docs:** the Shopify `products`/`variants` fields (price and compare-at as decimal strings), and the GraphQL error shape.
+- **Assumed:**
+  - **Shopify access:** the BioSteel token has `read_products`, since the Team Sponsorship stock card reads variants with it.
+  - **Aged-inventory thresholds:** 25% and 10 units.
+  - **Strength rule:** a retailer price is strong only when it was seen changing.
+- **Not checked live:** the Shopify read itself, and how many variants match a product by SKU or barcode.
+
+### Open questions
+- None new. The defaults are in the plan's assumptions.
+
+### Next step
+Lesley pushes (the deploy migrates), then on the server:
+1. `$PHP pricing:retail-prices`: paste the counts, or the error if the token can't read products;
+2. `$PHP pricing:events --all --no-alerts`, so every event gets attribution `a2`;
+3. review the suggestions on Retailers > Matches, and enter the Costco items.
+
 ## 2026-12-02: Phase 4 batch 2, the Deductions Tracker and promotion actuals
 
 ### What changed

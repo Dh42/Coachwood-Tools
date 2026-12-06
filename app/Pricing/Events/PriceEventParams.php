@@ -18,6 +18,10 @@ final class PriceEventParams
         public readonly float $closeWithinPct,
         public readonly int $maxAgeDays,
         public readonly int $medianWindowDays,
+        public readonly int $retailerWindowHours = 72,
+        public readonly float $agedSharePct = 25,
+        public readonly int $agedMinUnits = 10,
+        public readonly int $agedLookbackDays = 14,
     ) {}
 
     /** The row in force today: the latest effective_from not in the future. */
@@ -27,6 +31,7 @@ final class PriceEventParams
             ->orderByDesc('effective_from')->orderByDesc('id')->firstOrFail();
 
         return new self((int) $row->id, (float) $row->log_drop_pct, (float) $row->alert_drop_24h_pct, (float) $row->alert_median_pct,
-            (float) $row->close_within_pct, (int) $row->max_age_days, (int) $row->median_window_days);
+            (float) $row->close_within_pct, (int) $row->max_age_days, (int) $row->median_window_days,
+            (int) $row->retailer_window_hours, (float) $row->aged_share_pct, (int) $row->aged_min_units, (int) $row->aged_lookback_days);
     }
 }

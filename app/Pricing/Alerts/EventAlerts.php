@@ -92,6 +92,10 @@ final class EventAlerts
         return 'Consistent with: '.$candidates->map(fn (array $c) => match ($c['type']) {
             'promotion' => trim(implode(', ', array_filter([$c['evidence']['deal_badge'] ?? null, $c['evidence']['coupon'] ?? null, $c['evidence']['promotion'] ?? null]))).' on Amazon\'s page',
             'other_seller' => sprintf('another seller (%s) at $%.2f', $c['evidence']['seller_id'] ?? $c['evidence']['seller'] ?? '?', $c['evidence']['price'] ?? 0),
+            'funded_promotion' => trim(($c['evidence']['name'] ?? 'a promotion').' in Amazon\'s '.($c['evidence']['source'] ?? 'records')),
+            'retailer_price' => sprintf('%s at $%.2f', $c['evidence']['retailer'] ?? 'a retailer', $c['evidence']['price'] ?? 0),
+            'retailer_pack' => sprintf('%s at $%.2f per Amazon pack (pack ratio %s)', $c['evidence']['retailer'] ?? 'a retailer', $c['evidence']['per_amazon_pack'] ?? 0, $c['evidence']['pack_ratio'] ?? '?'),
+            'aged_inventory' => sprintf('aged stock at Amazon (%s%% of on hand over 90 days)', $c['evidence']['aged_share_pct'] ?? '?'),
             default => $c['type'],
         }.' ('.$c['strength'].')')->implode('; ').'.';
     }
