@@ -7,6 +7,60 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-12-06: deductions:pull looped on the server; paging fix
+
+### What changed
+- **Verified live:** Lesley started the server queue. The first command didn't run: the queue used `$PHP` without setting it. `docs/server-queue.md` now sets `$PHP` itself (as the site's owner, through `sudo -u`, as in the README) and puts each command on its own line.
+- **Verified live, `finance_pulls`:**
+  - The 08:40 UTC scheduled `deductions:pull` was the first since the deploy. It ran from 08:40 to 16:21 and failed with `429 QuotaExceeded`, having read 1 payment header and fetched 0.
+  - Lesley's `--days=365` run, started 16:15, had saved 0 payments after 2 hours. `remittances` was still empty.
+  - The 08:00 scheduled promotion and coupon pulls finished in about 30 s each.
+- **Cause (from the code, assumed for Amazon's side):** the line loop asked for another page while Amazon sent any `nextTokenForLineItems`. It had no check for an empty or repeated token or for the header's `lineItemCount`. So Amazon most likely kept sending a token. The real response hasn't been seen: the probe in November recorded only "3 line items for one payment".
+- **Fix (found issue 50), in `RemittancePuller` and `deductions:pull`:**
+  - Paging stops on an empty token, an empty page, the header's line count or a repeated token, with a 500-page cap. A payment whose paging goes wrong is left unsaved and named in the pull's error, and the rest are still read.
+  - Header paging stops the same way; a repeated token there fails the pull.
+  - Calls are at least 2 s apart. A 429 or 5xx backs off 5, 10, 20, 40, then 60 s.
+  - One pull at a time, through a cache lock (`deductions:pull`, 6 hours). A second run stops at once. A row left `running` by a process that ended is marked `stopped` (amber on the Sources tab).
+  - It prints a line per payment (number, payment date, lines, pages, seconds), a line every 25 pages and each back-off. It prints dates and counts only.
+- **Queue:** `promotions:pull --days=730` moved ahead of `deductions:pull`. `deductions:pull --days=365` waits for this fix to deploy.
+
+### Tests
+- All 1,585 pass in parallel on SQLite. Pint is clean.
+- **New:** `RemittancePagingTest`, 5 tests:
+  - a token on the last page or an empty token;
+  - a repeated token (on the old code this test hangs; stopped at 60 s);
+  - the page cap;
+  - pacing and back-off;
+  - the lock and a dead pull's row.
+- No schema change, so no MariaDB run.
+
+### Open questions
+- What Amazon actually sends in `nextTokenForLineItems`. The new per-payment lines will show it on the next run.
+
+### Next step: pick up here
+Lesley is moving to a new computer. Claude's local memory doesn't travel, so its working practices are now in `docs/working-notes.md`, which `CLAUDE.md` points to.
+
+1. **Deploy this fix.** Lesley commits and pushes. Check that CI passed and that a Release run moved `release` to the commit (see `docs/working-notes.md`).
+2. **Server queue.** `docs/server-queue.md` is the full list. Its status on 2026-12-06:
+   - `deductions:pull --days=365` was stopped. It needs this fix deployed.
+   - The other commands were given to Lesley to run while the fix ships: `promotions:pull --days=730`, `forecast:sync-demand-events`, `pricing:retail-prices`, `pricing:events --all --no-alerts` and `amazon:probe`. Their output hasn't been pasted back yet. Ask Lesley for it, or ask whether they ran.
+   - When output comes back, log it here and clear the finished items from the queue.
+3. **After the deploy,** run `$PHP deductions:pull --days=365`. It now prints a line per payment.
+   - If payments come back "not saved: Amazon repeated a next-page token", Amazon is ignoring the token sent. The line pages need a closer look: the parameter's name or place.
+   - The daily 08:40 UTC pull also gets the fix. It will mark this morning's and the stopped manual pull's `running` rows as `stopped`.
+4. **In-app reviews** after the queue, listed in the queue file:
+   - Deductions categories;
+   - retailer matches;
+   - the Costco items;
+   - the capability registry;
+   - the Lab's Stock risk tab.
+5. **Lesley's open decisions:**
+   - Should Stock risk replace Stock Forecast's verdict? See 2026-12-05.
+   - Should the digest also go to Slack?
+6. **After that:** every screen in the spec is built.
+   - What remains is operational: the Control Centre rules' two weeks in shadow, then switching rules to notifying (2026-12-01 entry), and the remaining `cutover:move` groups and the final cutover (`docs/decisions.md`, "Data and cutover").
+   - Nothing new to build is waiting.
+
 ## 2026-12-05: stock risk on the forecast engine (spec 9.4), in shadow
 
 ### What changed

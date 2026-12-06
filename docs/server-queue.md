@@ -2,20 +2,26 @@
 
 Everything waiting to run on the server, in order. Claude adds to it as work is built. Lesley runs the whole queue in one go after a deploy, pastes the output back, and Claude moves the finished items to `docs/context.md` and clears them here.
 
-`$PHP` is `/opt/plesk/php/8.4/bin/php /var/www/vhosts/tools.coachwoodgroup.com/httpdocs/artisan`, as in the README.
+The block below starts by setting `$PHP`, so paste it whole into a fresh shell. It runs artisan as the site's owner, not root, so the log files stay writable by the app.
 
 ## Before you start
 
-The deploy must include every commit below. `release` moves only after CI passes on `main`. Check that `release` is at or after the newest commit listed here before running anything. The deploy runs the migrations.
+The deploy must include every commit below, including the deductions paging fix. `release` moves only after CI passes on `main`. Check that `release` is at or after the newest commit listed here before running anything. The deploy runs the migrations.
 
 ## Commands, in order
 
-Run them one after another and paste all the output back. None of them writes to Amazon, Shopify or anyone else. They only read and store.
+Paste the whole block, or one line at a time, and paste all the output back. Each command goes on its own line. None of them writes to Amazon, Shopify or anyone else. They only read and store.
 
 ```bash
-# 1. Deductions Tracker (commit 11ce174): a year of remittances, then two years of promotions and coupons.
-$PHP deductions:pull --days=365
+cd /var/www/vhosts/tools.coachwoodgroup.com/httpdocs
+PHP="sudo -u $(stat -c %U .) /opt/plesk/php/8.4/bin/php artisan"
+
+# 1. Deductions Tracker. Two years of promotions and coupons (deployed in 11ce174), then
+#    a year of remittances. deductions:pull needs the paging fix (next commit) deployed first:
+#    the 11ce174 version loops on the first payment (found 2026-12-06). It now prints a line
+#    per payment; about 2 seconds a call, so a year should take well under an hour.
 $PHP promotions:pull --days=730
+$PHP deductions:pull --days=365
 $PHP forecast:sync-demand-events
 
 # 2. Retailer prices (commit cc13d73): read BioSteel Shopify's variant prices and suggest matches.

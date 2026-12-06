@@ -1,6 +1,6 @@
 {{-- The Amazon pulls (deductions:pull, promotions:pull) and the Vendor Central export upload, the fallback (spec 12.1). --}}
 @php
-    $tone = ['ok' => 'good', 'empty' => 'mute', 'failed' => 'bad', 'running' => 'info'];
+    $tone = ['ok' => 'good', 'empty' => 'mute', 'failed' => 'bad', 'running' => 'info', 'stopped' => 'warn'];
     $kinds = ['remittances' => __('Payments (Finance Remittance API)'), 'promotions' => __('Promotion report'), 'coupons' => __('Coupon report')];
 @endphp
 <x-stat-row id="dt-source-counts" class="stat-row-tight">

@@ -99,7 +99,7 @@ class RemittancePullTest extends TestCase
 
     public function test_it_pages_through_payments_and_lines_and_categorises_each_line(): void
     {
-        $this->artisan('deductions:pull')->expectsOutputToContain('2 payment(s) read, 2 fetched with 5 line(s). Status ok.')->assertSuccessful();
+        $this->artisan('deductions:pull')->expectsOutputToContain('2 payment(s) read, 2 fetched with 5 line(s), 0 not saved. Status ok.')->assertSuccessful();
 
         $this->assertSame(['GET'], collect($this->sent)->pluck(0)->unique()->values()->all(), 'it only reads');
         $this->assertSame(2, Remittance::count());

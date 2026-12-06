@@ -1,6 +1,6 @@
 # Coachwood Tools: working rules
 
-Read `docs/decisions.md`, `docs/phase-0-plan.md` and the latest entry in `docs/context.md` before starting. `docs/build-spec.md` section 16 holds the full rules. `decisions.md` wins where it differs from the spec.
+Read `docs/decisions.md`, `docs/phase-0-plan.md`, `docs/working-notes.md`, the latest entry in `docs/context.md` and `docs/server-queue.md` before starting. `docs/build-spec.md` section 16 holds the full rules. `decisions.md` wins where it differs from the spec.
 
 - The old app at `~/PhpstormProjects/CompanyTools` is reference only. Never modify it, and never read its `.env`.
 - No production credentials on a development machine. Anything needing live credentials is an Artisan command that Lesley runs on the server, and it prints no secrets.
