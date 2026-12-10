@@ -2,10 +2,12 @@
 
 namespace Tests\Unit\Services;
 
+use App\Amazon\Probe\ProbeClient;
 use App\Services\Amazon\SpApiClient;
 use App\Services\AmazonListings\ListingChannel;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -187,5 +189,62 @@ class SpApiClientTest extends TestCase
                 && $body['filters']['timeInterval']['startDate'] === '2026-08-17'
                 && $body['pagination']['limit'] === 20;
         });
+    }
+
+    // ---- Found issue 21: the client had no 429 handling at all ----
+
+    public function test_a_rate_limited_read_waits_and_tries_again(): void
+    {
+        Sleep::fake();
+        $this->fakeToken();
+        Http::fake(['sp-api.test/catalog/2022-04-01/items/*' => Http::sequence()
+            ->push(['errors' => [['code' => 'QuotaExceeded']]], 429)
+            ->push(['errors' => [['code' => 'QuotaExceeded']]], 429)
+            ->push(['asin' => 'B000000001'])]);
+
+        $result = (new SpApiClient)->getCatalogItem('B000000001', ListingChannel::Vendor);
+
+        $this->assertSame([200, 'B000000001'], [$result['status'], $result['body']['asin']]);
+        Sleep::assertSequence([Sleep::for(2)->seconds(), Sleep::for(5)->seconds()]);
+    }
+
+    public function test_a_read_still_rate_limited_after_two_waits_returns_the_429(): void
+    {
+        Sleep::fake();
+        $this->fakeToken();
+        Http::fake(['sp-api.test/catalog/2022-04-01/items/*' => Http::response(['errors' => [['code' => 'QuotaExceeded']]], 429)]);
+
+        $result = (new SpApiClient)->getCatalogItem('B000000001', ListingChannel::Vendor);
+
+        $this->assertSame(429, $result['status']);
+        Http::assertSentCount(4); // the token exchange and three tries
+        Sleep::assertSleptTimes(2);
+    }
+
+    public function test_a_rate_limited_listing_patch_is_never_sent_twice(): void
+    {
+        Sleep::fake();
+        $this->fakeToken();
+        config(['tools.external_writes' => true]);
+        Http::fake(['sp-api.test/listings/2021-08-01/items/*' => Http::response(['errors' => [['code' => 'QuotaExceeded']]], 429)]);
+
+        $result = (new SpApiClient)->patchListing('SKU-1', 'DRINK_FLAVORED', [['op' => 'replace', 'path' => '/attributes/x', 'value' => []]], false, ListingChannel::Vendor);
+
+        $this->assertSame(429, $result['status']);
+        Http::assertSentCount(2); // the token exchange and one PATCH
+        Sleep::assertNeverSlept();
+    }
+
+    public function test_the_probe_client_sees_a_429_at_once_because_its_callers_do_their_own_waiting(): void
+    {
+        Sleep::fake();
+        $this->fakeToken();
+        Http::fake(['sp-api.test/vendor/orders/v1/purchaseOrders*' => Http::response(['errors' => [['code' => 'QuotaExceeded']]], 429)]);
+
+        $result = (new ProbeClient)->call('GET', '/vendor/orders/v1/purchaseOrders');
+
+        $this->assertSame(429, $result['status']);
+        Http::assertSentCount(2);
+        Sleep::assertNeverSlept();
     }
 }

@@ -15,6 +15,9 @@ PHP="sudo -u $(stat -c %U .) /opt/plesk/php/8.4/bin/php artisan"
 # 1. Optional: save Stock Forecast's new verdict now, instead of waiting for the 11:15 UTC run.
 #    It prints how many products are on the forecast and how many on the 30-day average.
 $PHP stock-forecast:run
+
+# 2. Why are there no Deal Funding demand events? Prints two counts, nothing else.
+$PHP tinker --execute='echo DB::table("deal_funding_asks")->count(), " asks, ", DB::table("demand_events")->where("source", "deal_funding")->count(), " events\n";'
 ```
 
 Save the output as it runs, in case the terminal closes: add `2>&1 | tee -a ~/queue-output.txt` to each command.

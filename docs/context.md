@@ -7,6 +7,37 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-12-10: 429 handling in the Amazon client; housekeeping
+
+### What changed
+- **Before this, verified:** Lesley committed the Stock Forecast change as `8cc2125` and pushed.
+- **Why:** Lesley: "lets do your could build things", the short list offered once the spec was finished.
+- **Found issue 21, the last bug marked "to fix":** `SpApiClient::request()` now waits out a 429 on a GET or POST: 2 s, then 5 s, then it returns the 429 as before.
+  - A listing PATCH is never sent again by itself, preview or real.
+  - `ProbeClient` opts out (`rateLimitWaits()` returns none), because the probe, the history grab, Phase 1 ingestion and the remittance pull wait on their own schedules and need to see the 429.
+  - `OfferCollector`'s own single 5 s retry is removed; the client's two tries replace it.
+  - **Who gains:** the listing audits, the Listings Editors and Image Manager pages, the CDQ snapshot, US Product Reviews, Geo Sales and the offers scan. One refused call no longer fails an audit row or a page.
+- **Housekeeping:**
+  - The 20 SQLite files `coachwood_tools_test_test_1` to `_20` are deleted from the repo root. They were leftover parallel-test databases, committed by accident with the Walmart step. `.gitignore` now ignores `/coachwood_tools_test*`.
+  - Found issue 25 (README says Google Fonts) is closed: the line is in the old app's README, not this one.
+- **Deal Funding demand events (the zero on the server):** read from the code, not a bug. `DemandEventSync` makes one event per `deal_funding_asks` row with no conditions, so zero events means the table has no rows on the server. A count is on the queue to confirm.
+
+### Tests
+- All 1,596 pass in parallel on SQLite. Pint is clean.
+- **New:** 4 in `SpApiClientTest`: a read that is rate limited twice then answers; a read still limited after two waits; a PATCH sent once; `ProbeClient` sees the 429 at once. The first two fail on the old code.
+- No schema change, so no MariaDB run.
+
+### Verified, from docs, assumed
+- **Assumed:** 2 s and 5 s are enough for the per-second limits these calls have (the listing calls allow about 5 a second, `getItemOffers` 0.5). Not measured live. A page request can now take up to 7 s longer when Amazon is refusing.
+- **From docs:** a 429 means the request wasn't processed, so sending a read again is safe.
+
+### Open questions
+- The three "later" items need Lesley's scope before a plan: Lost Sales for the other brand, Canadian Protein's Shopify store as a retailer price source, and automated collection of other retailers' prices.
+
+### Next step
+- Lesley commits and pushes. No migration and no server command is needed for the fix.
+- `docs/server-queue.md`: the optional `stock-forecast:run`, and one count for Deal Funding.
+
 ## 2026-12-10: Stock Forecast's verdict moves to the forecast engine; no Slack
 
 ### What changed

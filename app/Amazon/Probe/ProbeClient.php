@@ -29,6 +29,12 @@ class ProbeClient extends SpApiClient
         return $this->request($method, $path, $query, $jsonBody, $refreshToken);
     }
 
+    /** No waiting here: the probe, the history grab, ingestion and the remittance pull handle a 429 themselves. */
+    protected function rateLimitWaits(): array
+    {
+        return [];
+    }
+
     protected function request(string $method, string $path, array $query = [], ?array $jsonBody = null, ?string $refreshToken = null): array
     {
         $method = strtoupper($method);

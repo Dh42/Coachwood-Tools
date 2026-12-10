@@ -14,8 +14,8 @@ use Throwable;
  * row per offer, or one row with no seller when a listing has none. Reads
  * only; nothing on Amazon changes.
  *
- * 0.5 requests a second [D], so a pause between calls. A 429 waits and tries
- * once more; any other failure skips that listing and is counted.
+ * 0.5 requests a second [D], so a pause between calls. The client waits out
+ * a 429 (found issue 21); a listing that still fails is skipped and counted.
  */
 final class OfferCollector
 {
@@ -61,13 +61,8 @@ final class OfferCollector
     private function fetch(string $asin): ?array
     {
         try {
-            $response = $this->client->getItemOffers($asin, self::AMAZON_CA);
-            if ($response['status'] === 429) {
-                Sleep::for(5)->seconds();
-                $response = $this->client->getItemOffers($asin, self::AMAZON_CA);
-            }
-
-            return $response;
+            // A 429 is waited out inside the client (2 s, then 5 s), since found issue 21.
+            return $this->client->getItemOffers($asin, self::AMAZON_CA);
         } catch (Throwable) {
             return null;
         }

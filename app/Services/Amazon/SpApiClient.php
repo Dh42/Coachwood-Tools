@@ -7,6 +7,7 @@ use App\Support\ExternalWrites;
 use App\Support\ExternalWritesDisabled;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use RuntimeException;
 
 /**
@@ -51,6 +52,28 @@ class SpApiClient
     }
 
     /**
+     * Seconds to wait before trying a rate-limited (HTTP 429) read again,
+     * one entry per extra try (found issue 21: the client had no 429
+     * handling, so one refused call failed a listing audit row or a page).
+     * A 429 means Amazon did not process the request, so asking again is
+     * safe. After the last wait the 429 is returned as before.
+     *
+     * Only GET and POST are tried again: every POST this client sends asks
+     * for a report, a Data Kiosk query or a search. A listing PATCH is never
+     * sent twice by itself.
+     *
+     * ProbeClient sets this to none: its callers (the probe, the history
+     * grab, ingestion, the remittance pull) wait and retry on their own
+     * schedule and need to see the 429.
+     *
+     * @return list<int>
+     */
+    protected function rateLimitWaits(): array
+    {
+        return [2, 5];
+    }
+
+    /**
      * @return array{status: int, body: ?array}
      */
     protected function request(string $method, string $path, array $query = [], ?array $jsonBody = null, ?string $refreshToken = null): array
@@ -60,15 +83,23 @@ class SpApiClient
         // SP-API's list convention: comma-join array query values instead of repeating the key.
         $query = array_map(fn ($v) => is_array($v) ? implode(',', $v) : $v, array_filter($query, fn ($v) => $v !== null));
 
-        $response = Http::withHeaders([
-            'x-amz-access-token' => $token,
-            'Content-Type' => 'application/json',
-        ])->timeout(20)->send($method, config('services.sp_api.base_url').$path, array_filter([
-            'query' => $query,
-            'json' => $jsonBody,
-        ]));
+        $waits = in_array(strtoupper($method), ['GET', 'POST'], true) ? $this->rateLimitWaits() : [];
 
-        return ['status' => $response->status(), 'body' => $response->json()];
+        while (true) {
+            $response = Http::withHeaders([
+                'x-amz-access-token' => $token,
+                'Content-Type' => 'application/json',
+            ])->timeout(20)->send($method, config('services.sp_api.base_url').$path, array_filter([
+                'query' => $query,
+                'json' => $jsonBody,
+            ]));
+
+            if ($response->status() !== 429 || $waits === []) {
+                return ['status' => $response->status(), 'body' => $response->json()];
+            }
+
+            Sleep::for(array_shift($waits))->seconds();
+        }
     }
 
     public function getCatalogItem(string $asin, ListingChannel $channel): array
