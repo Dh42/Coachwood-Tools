@@ -460,6 +460,9 @@ Phase 3, batch 4 (`docs/phase-3-batch-4-plan.md`): the old app's forecast tools,
 - **PO Forecasting:** `po:forecast-run` (Mondays 11:30 UTC) simulates the predicted algorithmic reorders from the daily sales, the daily inventory and the classified PO history. The corrected simulator (spec 9.3: open POs in the starting position, a lead time before a predicted order arrives, the overstock check at every reorder date) runs beside it in shadow; compare the two on the Shadow tab, and switch there (decision 2026-11-29).
 - **Marketplace Forecast:** wraps PO Forecasting's live run. Amazon's forecast comes from Phase 1's daily `amazon_forecast_vintages`, a week split by day across months. Sales-In includes bulk-buy units, with algorithmic, bulk and total shown per month, and its run is saved by `po:forecast-run`, not when someone opens the page.
 - **Stock Forecast:** `stock-forecast:run` (daily 11:15 UTC) walks each active product's on-hand inventory forward against Amazon's open POs, which `amazon:ingest open-purchase-orders` pulls daily at 10:50 (New and Acknowledged, created in the last 180 days, replaced each pull).
+  - **The verdict is the forecast engine's** (decision 2026-12-10): `StockRisk::verdictRows()`, described under "Stock risk" below. A row's `basis` is `forecast`, with the run and daily rate it used.
+  - **The 30-day average** is still computed. Its verdict is kept in `avg30_risk_status` and `avg30_stockout_date`, and it decides a product the model has no forecast for (`basis` `average30`). It decides every product when the live model's latest run is more than 14 days old; the command and the page then say so.
+  - The Control Centre's stock-out rule and product cards read the same rows.
 
 ### Forecast Accuracy Lab and the new forecast engine (`/tools/forecast-accuracy-lab`)
 
@@ -468,12 +471,11 @@ Phase 3, batch 5 (`docs/phase-3-batch-5-plan.md`; decisions 2026-11-30). The new
 - **Tasks:** `forecast:sync-demand-events` (daily 11:05 UTC), `forecast:backtest` (Mondays 11:10), `forecast:run` (Mondays 11:20). `po:forecast-run` at 11:30 then feeds the live model's weekly forecast, and case packs, to the corrected simulator (spec 9.3 changes 4 and 5); while `flat90` is live the flat velocity is the demand.
 - **Demand events:** filled from Pricing Intelligence's price events and coupon or deal badges, and Deal Funding's asks. Anyone with access can add a planned event on the Lab. A large unconfirmed one is left out of the live model's runs once a model other than `flat90` is live.
 - **Supply export:** CSV or XLSX from the Lab: Amazon wholesale units per ASIN per month, mean, low and high, from the latest live PO forecast run, with the model and run on the first row (spec 9.5).
-- **Stock risk (spec 9.4, shadow):** a Lab tab, `App\Forecast\Engine\StockRisk`.
+- **Stock risk (spec 9.4):** `App\Forecast\Engine\StockRisk`, Stock Forecast's verdict since the decision of 2026-12-10, and a Lab tab.
   - It walks each product's Amazon on-hand units forward a day at a time on the live model's latest forecast.
   - It credits only Acknowledged open POs, on ship-window end plus `po_arrival_days` (35). POs whose expected arrival has passed are dropped, as Stock Forecast does.
   - It reports the first day the balance goes negative, up to `stock_horizon_days` (90). Both settings are `forecast_params` columns.
-  - Stock Forecast's latest verdict is shown beside it, flagged where the two differ.
-  - Nothing is stored and Stock Forecast is unchanged.
+  - The Lab tab builds it on each view and shows the 30-day average's verdict beside it, flagged where the two differ.
 
 ### Control Centre and the exception engine (`/tools/control-centre`)
 

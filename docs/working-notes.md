@@ -31,6 +31,12 @@ How the build is run day to day, and how to set up a new computer. `CLAUDE.md` h
   DB_CONNECTION=mariadb DB_HOST=127.0.0.1 DB_PORT=33099 DB_DATABASE=coachwood_tools_test DB_USERNAME=root DB_PASSWORD=ci php artisan test --parallel
   docker stop cw-ci-mariadb
   ```
+  Without Docker (Lesley's computer since 2026-12-07 has MariaDB 10.11.14 installed but no Docker): run a private server on a scratch data folder, as your own user, and stop it by its PID afterwards.
+  ```bash
+  mariadb-install-db --no-defaults --datadir=$S/data --auth-root-authentication-method=normal
+  mariadbd --no-defaults --datadir=$S/data --socket=$S/s.sock --port=33099 --bind-address=127.0.0.1 --pid-file=$S/pid &
+  mariadb --no-defaults -uroot -S $S/s.sock -e "create database coachwood_tools_test; create user 'ci'@'127.0.0.1' identified by 'ci'; grant all on *.* to 'ci'@'127.0.0.1'"
+  ```
 - **Replay CI on a clean copy** when a change touches boot-time code (service providers, `bootstrap/app.php`, `routes/console.php`, config, composer scripts):
   1. Copy `git ls-files -co --exclude-standard` into a scratch folder, without `.env` or `vendor`.
   2. Run `composer install`, then `vendor/bin/pint --test`.

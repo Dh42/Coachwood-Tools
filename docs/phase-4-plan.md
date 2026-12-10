@@ -32,7 +32,7 @@ Costco value shortfall isn't built (decision D3, 2026-11-29: the value guard isn
 | `price_event` | An all-provinces Amazon.ca price event with an alert is open (one province's drop isn't one, as in the price digest) | Gross: Amazon retail sales over the next 4 weeks at the new price. Weighted: none, since Amazon's price is not BioSteel's loss. Amazon's margin impact is in the evidence |
 | `other_seller` | Another seller's landed price is at least 2% under Amazon's, or Amazon's offer is gone, on the latest offers scan | Gross: expected wholesale units over 120 days × cost. Weighted: those units × contribution × 0.5 |
 | `low_margin` | Net PPM band is warning (≤15%) or critical (≤5%), with at least 30 units shipped in the last 13 weeks (the PPM settings) | Gross: wholesale units over 120 days × cost. Weighted: units × contribution × 0.25 (warning) or 0.5 (critical) |
-| `stock_out` | Stock Forecast's stock-out date is within 14 days and no PO arrives before it | Weighted and gross: daily sales × days out of stock (until the next PO, or 14 days) × contribution, and × cost |
+| `stock_out` | Stock Forecast's stock-out date is within 14 days and no PO arrives before it. Since 2026-12-10 (version 2) that verdict is the forecast engine's: the daily rate is the forecast's, and only confirmed POs count | Weighted and gross: daily sales × days out of stock (until the next PO, or 14 days) × contribution, and × cost |
 | `po_surge` | A PO received in the last 7 days asks for 50% more units than the PO forecast expected for that ASIN in its month, or more than PO Checker found eligible in Cin7 | Weighted: units over the forecast (or over eligible stock) × contribution |
 | `po_shortfall` | Over the last 4 weeks, algorithmic PO units are under 60% of the PO forecast from 4 weeks ago, while sales are at least 80% of the demand forecast | Weighted: missing units × contribution |
 | `forecast_divergence` | On an ASIN in the 80% of revenue, the live demand forecast and Amazon's forecast for the next 4 weeks differ by more than 30% | Weighted: the unit difference × contribution, marked as decision exposure |
@@ -130,4 +130,4 @@ Read 2026-12-02 from `amzn/selling-partner-api-models`.
 
 ## Questions (defaults in use)
 
-1. Should the digest also post to Slack? The default is email only (decision 2026-12-01). It needs a webhook URL in the server's `.env`.
+1. ~~Should the digest also post to Slack?~~ Answered 2026-12-10: no, the company doesn't use Slack. The digest stays email only.

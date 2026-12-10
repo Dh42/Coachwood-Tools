@@ -16,6 +16,7 @@ class StockForecast extends Model
         'product_id', 'run_date', 'asin', 'sku', 'avg_daily_sales', 'current_inventory_units',
         'inventory_as_of_date', 'simple_days_of_stock', 'projected_stockout_date', 'next_po_arrival_date',
         'next_po_incoming_units', 'risk_status', 'fetch_error', 'created_at',
+        'basis', 'forecast_run_id', 'forecast_daily_units', 'unconfirmed_po_units', 'avg30_risk_status', 'avg30_stockout_date',
     ];
 
     protected function casts(): array
@@ -42,6 +43,9 @@ class StockForecast extends Model
             'projected_stockout_date' => 'date',
             'next_po_arrival_date' => 'date',
             'created_at' => 'datetime',
+            'forecast_run_id' => 'integer',
+            'forecast_daily_units' => 'float',
+            'avg30_stockout_date' => 'date',
         ];
     }
 

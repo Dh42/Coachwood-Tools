@@ -1,7 +1,8 @@
 {{--
-    Stock risk (spec 9.4), in shadow: the walk-forward on the live demand
-    model, beside the old Stock Forecast's verdict. StockRisk builds it on
-    each view; nothing is stored and Stock Forecast is unchanged.
+    Stock risk (spec 9.4): the walk-forward on the live demand model, beside
+    the 30-day average's verdict. StockRisk builds it on each view. Since the
+    decision of 2026-12-10 this walk is Stock Forecast's verdict, saved daily
+    by stock-forecast:run with the 30-day average's verdict beside it.
 --}}
 @php
     $r = $risk;
@@ -18,17 +19,17 @@
     @if ($r['run'] === null)
         <x-empty-state :title="__('No forecast run yet')" icon="clock">{{ __('Stock risk walks Amazon\'s on-hand stock forward on the live model\'s latest forecast. It appears after forecast:run has saved one.') }}</x-empty-state>
     @else
-        <p class="muted text-sm">{{ __('In shadow: Stock Forecast is unchanged and still the tool the team uses. This walks each product\'s Amazon on-hand units forward a day at a time on the live model\'s forecast, adds confirmed purchase orders on their expected arrival, and finds the first day it runs out, up to :d days ahead.', ['d' => $p->stock_horizon_days]) }}</p>
+        <p class="muted text-sm">{{ __('Stock Forecast uses this for its statuses, and keeps the old 30-day average\'s verdict for comparison here. This walks each product\'s Amazon on-hand units forward a day at a time on the live model\'s forecast, adds confirmed purchase orders on their expected arrival, and finds the first day it runs out, up to :d days ahead.', ['d' => $p->stock_horizon_days]) }}</p>
         <p class="muted text-sm" id="lab-stock-sources">
             {{ __('Forecast: :m, weeks from :o.', ['m' => \App\Forecast\Engine\DemandEngine::LABELS[$r['run']->model_key] ?? $r['run']->model_key, 'o' => $date(\Illuminate\Support\Carbon::parse($r['run']->origin_date)->addDay())]) }}
             {{ __('Open POs pulled :t; a PO arrives :n days after its ship window ends, and only Acknowledged POs count.', ['t' => $r['open_pos_pulled_at'] ? \Illuminate\Support\Carbon::parse($r['open_pos_pulled_at'])->format('M j, H:i') : __('never'), 'n' => $p->po_arrival_days]) }}
             @if ($r['stale_pos'] > 0){{ trans_choice(':n PO line was dropped because its expected arrival has passed.|:n PO lines were dropped because their expected arrival has passed.', $r['stale_pos'], ['n' => $r['stale_pos']]) }}@endif
-            {{ $r['old_run_date'] ? __('Stock Forecast\'s verdict is from its :d run.', ['d' => $date($r['old_run_date'])]) : __('Stock Forecast hasn\'t run yet.') }}
+            {{ $r['old_run_date'] ? __('The 30-day average\'s verdict is from Stock Forecast\'s :d run.', ['d' => $date($r['old_run_date'])]) : __('Stock Forecast hasn\'t run yet.') }}
         </p>
 
         <x-stat-row class="stat-row-tight" id="lab-stock-counts">
             <x-stat-tile :label="__('At risk here')" :value="$atRisk" />
-            <x-stat-tile :label="__('At risk in Stock Forecast')" :value="$r['old_run_date'] ? $oldAtRisk : null" />
+            <x-stat-tile :label="__('At risk on the 30-day average')" :value="$r['old_run_date'] ? $oldAtRisk : null" />
             <x-stat-tile :label="__('Verdicts differ')" :value="$r['old_run_date'] ? $differ : null" />
         </x-stat-row>
 
@@ -37,7 +38,7 @@
                 <tr>
                     <x-th sort column="asin">{{ __('ASIN') }}</x-th>
                     <x-th sort>{{ __('Here') }}</x-th>
-                    <x-th sort>{{ __('Stock Forecast') }}</x-th>
+                    <x-th sort>{{ __('30-day average') }}</x-th>
                     <x-th sort type="number">{{ __('On hand') }}</x-th>
                     <x-th sort type="number">{{ __('Forecast per day') }}</x-th>
                     <x-th sort type="number">{{ __('30-day average') }}</x-th>

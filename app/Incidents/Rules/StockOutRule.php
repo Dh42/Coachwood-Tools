@@ -13,6 +13,10 @@ use Illuminate\Support\Facades\DB;
  * units are daily sales × the days out of stock: until the next PO arrives,
  * or stock_out_days when none is due. Money: those units × contribution
  * (weighted) and × cost (gross).
+ *
+ * Version 2 (decision 2026-12-10): Stock Forecast's verdict now comes from
+ * the forecast engine, so "daily sales" is the forecast's daily rate where
+ * the row has one, and the next PO is the next confirmed one.
  */
 final class StockOutRule implements Rule
 {
@@ -28,7 +32,7 @@ final class StockOutRule implements Rule
 
     public function version(): string
     {
-        return 'stock_out@1';
+        return 'stock_out@2';
     }
 
     public function needsCompleteSales(): bool
@@ -54,7 +58,8 @@ final class StockOutRule implements Rule
                 continue;
             }
             $daysOut = $arrival !== null ? (int) $stockOut->diffInDays($arrival) : $p->stock_out_days;
-            $units = round((float) $r->avg_daily_sales * $daysOut, 1);
+            $daily = (float) ($r->forecast_daily_units ?? $r->avg_daily_sales);
+            $units = round($daily * $daysOut, 1);
             $daysUntil = max(0, (int) $context->today->diffInDays($stockOut, false));
             $signals[] = new Signal(
                 type: $this->key(), key: 'stock_out:'.$r->asin, asin: $r->asin,
@@ -62,7 +67,7 @@ final class StockOutRule implements Rule
                     $arrival ? 'and the next PO arrives '.$arrival->format('M j') : 'with no PO due'),
                 evidence: [
                     'stock_forecast_run' => substr((string) $runDate, 0, 10), 'on_hand' => (int) $r->current_inventory_units, 'inventory_as_of' => $r->inventory_as_of_date,
-                    'avg_daily_sales' => (float) $r->avg_daily_sales, 'stock_out_date' => $stockOut->toDateString(), 'next_po_arrival' => $arrival?->toDateString(),
+                    'daily_units' => $daily, 'basis' => $r->basis, 'avg_daily_sales' => (float) $r->avg_daily_sales, 'stock_out_date' => $stockOut->toDateString(), 'next_po_arrival' => $arrival?->toDateString(),
                     'next_po_units' => $r->next_po_incoming_units, 'days_out' => $daysOut, 'lost_units' => $units, 'contribution' => $context->contribution($r->asin),
                 ],
                 weightedExposure: $context->contributionOf($r->asin, $units),

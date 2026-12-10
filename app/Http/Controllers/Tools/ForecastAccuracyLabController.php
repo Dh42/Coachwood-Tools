@@ -25,7 +25,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Forecast Accuracy Lab (Phase 3, batch 5; spec 9.6, 9.7, 9.5): the
  * backtest scores by model, horizon and family; the gates and the live
  * model (an admin switches it, decision 2026-11-30); each model's latest
- * forecast per ASIN; stock risk on the live model (spec 9.4, shadow);
+ * forecast per ASIN; stock risk on the live model (spec 9.4, Stock Forecast's verdict);
  * demand events; the supply export.
  */
 class ForecastAccuracyLabController extends Controller

@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Stock risk (spec 9.4), in shadow on the Forecast Accuracy Lab. Every
- * value is made up.
+ * Stock risk (spec 9.4) on the Forecast Accuracy Lab. Every value is made
+ * up. StockVerdictTest covers it as Stock Forecast's saved verdict.
  *
  * Today is Saturday 2026-12-05. Inventory is reported for Dec 2 (today − 3).
  * The live model's run has origin Nov 28, so its weeks start Sunday Nov 29,
@@ -93,6 +93,19 @@ class StockRiskTest extends TestCase
         $this->assertSame(['no_forecast', 'insufficient_history'], [$this->row('B0MADEUP03')->risk, $this->row('B0MADEUP03')->forecast_status]);
     }
 
+    public function test_beside_a_row_saved_on_the_forecast_it_shows_the_30_day_averages_verdict_not_the_rows_own(): void
+    {
+        $this->forecastRun([self::A => 70]);
+        $this->onHand(self::A, 100);
+        DB::table('stock_forecast')->insert(['product_id' => Product::where('asin', self::A)->value('id'), 'run_date' => '2026-12-05', 'asin' => self::A, 'sku' => 'X',
+            'avg_daily_sales' => 1, 'current_inventory_units' => 100, 'risk_status' => 'at_risk', 'projected_stockout_date' => '2026-12-12',
+            'basis' => 'forecast', 'avg30_risk_status' => 'ok', 'avg30_stockout_date' => null, 'created_at' => now()]);
+
+        $a = $this->row(self::A);
+
+        $this->assertSame(['at_risk', 'ok', null, true], [$a->risk, $a->old_risk, $a->old_stockout_date, $a->differs]);
+    }
+
     public function test_the_arrival_lead_and_horizon_are_versioned_parameters(): void
     {
         $this->forecastRun([self::A => 70]);
@@ -117,7 +130,7 @@ class StockRiskTest extends TestCase
         $this->assertSame(['ok', '2027-02-27'], [$this->row('B0MADEUP02')->risk, $this->row('B0MADEUP02')->walked_to]);
     }
 
-    public function test_the_lab_tab_shows_it_beside_stock_forecast_and_an_empty_state_before_a_run(): void
+    public function test_the_lab_tab_shows_it_beside_the_30_day_average_and_an_empty_state_before_a_run(): void
     {
         $user = User::factory()->create()->assignRole('user');
         $user->givePermissionTo(Tool::where('slug', 'forecast-accuracy-lab')->firstOrFail()->permissionName());
@@ -134,7 +147,7 @@ class StockRiskTest extends TestCase
         $this->actingAs($user)->get(route('tools.forecast-accuracy-lab.index', ['tab' => 'stock']))->assertOk()
             ->assertSee('Runs out Dec 18, 2026')->assertSee('differs')
             ->assertSee('1 PO line was dropped because its expected arrival has passed.')
-            ->assertSee('Stock Forecast&#039;s verdict is from its Dec 5, 2026 run.', false)
+            ->assertSee('The 30-day average&#039;s verdict is from Stock Forecast&#039;s Dec 5, 2026 run.', false)
             ->assertSee('weeks from Nov 29, 2026');
     }
 }

@@ -2,6 +2,15 @@
 
 Each entry records a decision that replaces or adds to a default in `docs/build-spec.md`. Where this file and the spec differ, this file wins. Newest first.
 
+## 2026-12-10: Stock Forecast's verdict, and no Slack
+
+Lesley, answering the two questions left open on 2026-12-05 and 2026-12-02: "no digest to slack, we do not use it. but yes on the stock risks".
+
+| Topic | Decision | Replaces |
+| --- | --- | --- |
+| Stock Forecast's verdict (spec 9.4) | **The forecast engine's walk replaces the 30-day average.** Status, stock-out date, days of stock and next PO come from the live demand model's forecast, crediting only POs Amazon has acknowledged. The Control Centre's stock-out rule and product cards follow, since they read the same rows | Decision 2026-11-29: "Stock Forecast moves as is"; the 2026-12-05 default (in shadow on the Lab) |
+| Daily digest on Slack | **No.** The company doesn't use Slack. The digest stays email only, and nothing for Slack is built | Phase 4 plan question 1; spec 17 "by email and Slack" |
+
 ## 2026-12-01: Phase 4 scope (exceptions and deductions)
 
 Lesley, answering four questions before Phase 4 was planned.

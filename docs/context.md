@@ -7,6 +7,78 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-12-10: Stock Forecast's verdict moves to the forecast engine; no Slack
+
+### What changed
+- **Decisions (Lesley, 2026-12-10):** "no digest to slack, we do not use it. but yes on the stock risks". Both are in `docs/decisions.md`. Nothing is built for Slack. Phase 4 plan question 1 is closed.
+- **Stock Forecast's verdict is now the forecast engine's** (spec 9.4), no longer in shadow:
+  - **`stock-forecast:run`** still gathers the same inputs and still refuses when one is missing (B.1). It computes the 30-day average's rows as before, then `StockRisk::verdictRows()` writes the forecast walk's verdict over each row that has one: status, stock-out date, days of stock at the forecast's daily rate, and the next confirmed PO.
+  - **New `stock_forecast` columns** (migration `2026_12_20_000001`): `basis` (`forecast` or `average30`), `forecast_run_id`, `forecast_daily_units`, `unconfirmed_po_units`, and the 30-day average's own verdict in `avg30_risk_status` and `avg30_stockout_date`. `avg_daily_sales` stays the 30-day average.
+  - **Stock Forecast page:** a line names the forecast run and counts the products on the 30-day average. New "Forecast / Day" column; "not confirmed" units under the next PO; "30-day average" under the status of a row the old calculation decided. The legend and tour are rewritten.
+  - **Control Centre:** the `stock_out` rule is version 2. Its lost units use the forecast's daily rate where the row has one, and its evidence records the rate and basis. The product cards read the same rows, unchanged.
+  - **Lab > Stock risk:** still built on each view. The comparison column is now "30-day average", read from the `avg30_*` columns of a row saved on the forecast.
+- **Page layout, from the screenshots:** with the new column, Status was off-screen at 1440 px (it already was before, with eleven columns). Status moved next to SKU. "Inventory As Of" is now a line under On Hand, and the next PO's units a line under its date. Ten columns; only Next PO needs the table's own scroll at 1440 px.
+- **This computer:** set up on 2026-12-10 (`composer install`, `npm ci`, `.env`). It has no Docker; `docs/working-notes.md` now says how to run MariaDB tests without it.
+
+### Tests
+- All 1,592 pass in parallel on SQLite (1,585 before). Pint is clean and the build passes.
+- **New:** `StockVerdictTest`, 5 tests: the saved verdict with the 30-day average's beside it; a product with no forecast; a forecast of no sales; no forecast run in 14 days; the page. One more in `StockRiskTest` (the Lab compares against `avg30_*`) and one in `ExceptionEngineTest` (the rule uses the forecast's rate).
+- **Changed on purpose:** the Lab tab test's wording ("The 30-day average's verdict is from Stock Forecast's … run").
+- **MariaDB 10.11.14** (a private `mariadbd` on a scratch data folder, now stopped): the migration ran, rolled back and ran again, and the full suite passed (1,592).
+
+### Verified, from docs, assumed
+- **Verified locally:** headless Chrome, made-up rows in the scratch MariaDB, Stock Forecast at 1440 and 390 px and the Lab's Stock risk tab at 1440 px. Screenshots only: no page overflow seen. No clicks were driven and the console wasn't read, since the page's JavaScript didn't change.
+- **Assumed `[A]`:**
+  1. **No forecast for a product** (the model's status isn't `ok`): the 30-day average decides that row, as it always did, counting every open PO. The row says so.
+  2. **No forecast run in 14 days** (`StockRisk::MAX_RUN_AGE_DAYS`; the run is weekly, so two have failed): every product uses the 30-day average, the command warns and the page says so. The run doesn't fail, because `forecast:run`'s own failure already emails admins.
+  3. **A forecast of zero** is saved as "No sales data", the status the page already had.
+  4. **Days of Stock** is on hand ÷ the forecast's daily rate on forecast rows.
+  5. **No switch back** in the app. The 30-day average's verdict is still saved every day, so going back is a small code change, not lost data.
+- **Not checked live:** how many products change status on the server. The Lab's "Verdicts differ" tile shows it today, before the deploy.
+
+### Open questions
+- None. Both of Lesley's open decisions are answered.
+
+### Next step
+- Lesley commits and pushes. The deploy runs the migration. The next 11:15 UTC run saves the new verdict; `docs/server-queue.md` has the one command to do it at once.
+- In-app reviews still waiting: Deductions categories, the 95 retailer matches, the Costco items.
+- Then operational only: the Control Centre rules' two weeks in shadow, the remaining `cutover:move` groups, the final cutover.
+
+## 2026-12-10: the server queue ran; paging fix holds; registry refilled
+
+### What changed
+No code changed. Lesley ran the whole server queue on 2026-12-09 with the paging fix deployed (`release` at `3a2daee`). The terminal closed before the output could be copied, so the results below were read back from the run tables with a read-only `tinker --execute` (statuses, dates and counts only). `docs/server-queue.md` now holds no commands, only the in-app reviews.
+
+### Verified live (Lesley's output, pasted 2026-12-10)
+- **`deductions:pull --days=365` (found issue 50's fix):** `finance_pulls` row 26, window 2025-12-10 to 2026-12-09, status `ok`, no error, in 14½ minutes: 455 headers, 377 payments fetched, 3,563 lines, 0 not saved.
+  - `remittances` now holds 455 payments and 4,363 lines, dated 2025-12-11 to 2026-12-08: 453 `SUCCESSFUL`, 2 `IN_PROGRESS`.
+  - The daily 08:40 UTC pulls on 12-08, 12-09 and 12-10 each finished `ok` in under 30 s (79 or 80 headers, 4 to 7 fetched).
+  - No payment came back "not saved", so Amazon's line paging ends in a way the new checks accept. Which check ends it (empty token or the header's line count) wasn't seen: that was in the lost output.
+- **`promotions:pull --days=730`:** promotions `ok`, 533 rows, window 2024-12-10 to 2026-12-09. Coupons `empty`, 0 rows, as the probe finds. The daily 08:00 UTC pulls are `ok` (39 rows) and `empty`.
+- **`forecast:sync-demand-events`:** `demand_events` has 533 from `amazon_promotion` and 1,020 from `price_monitor`. None from `deal_funding` or `amazon_coupon`.
+- **`pricing:retail-prices`:** 463 BioSteel Shopify listings, each with one price, so the token has `read_products`. 95 suggested matches, all `probable`, waiting for review.
+- **`pricing:events --all --no-alerts`:** all 1,020 price events are on attribution `a2`.
+- **`amazon:probe`,** all 25 capabilities: 22 pass, 1 empty, 1 fail, 1 skipped. It refills `amazon_capabilities`, which the MariaDB switch had emptied.
+  - **Against 2026-11-26:** nothing that passed then fails now.
+  - **Now passing:** Finance Remittance headers (50 rows) and detail (20 rows). In November the headers gave 403 (role missing) and the detail was skipped.
+  - **Same as before:** the coupon report is empty; Data Kiosk 2023 history fails (the two-year limit, expected); the sourcing-view inventory report never fills `unfilledCustomerOrderedUnits`.
+  - **Product availability** passed in the full run (656 rows); in November it was rate limited and passed on its own.
+  - **Seven Data Kiosk queries** were rate limited on submit and passed on the one retry after 65 s.
+  - **Seller offers:** skipped in the full run, because the queue's command gave no `--asin`. Run on its own with `--only` and an ASIN, it passed with 2 rows, as on 2026-11-26. So: 23 pass, 1 empty, 1 expected fail.
+
+### Tests
+- Not run: docs only. This computer has no `vendor` yet (fresh clone, 2026-12-07) and no Docker.
+
+### Not known
+- Why `demand_events` has no `deal_funding` rows: Deal Funding may hold no asks with event dates on the server. Not checked.
+- `summary.json` from the probe wasn't sent; the results are from the command's own table.
+
+### Open questions
+- Stock risk replacing Stock Forecast's verdict, and the digest on Slack: both answered later the same day (entry above).
+
+### Next step
+- See the entry above.
+
 ## 2026-12-06: deductions:pull looped on the server; paging fix
 
 ### What changed

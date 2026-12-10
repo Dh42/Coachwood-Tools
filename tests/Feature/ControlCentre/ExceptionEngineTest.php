@@ -164,6 +164,22 @@ class ExceptionEngineTest extends TestCase
         $this->assertSame(980.0, $signal->weighted_exposure);
     }
 
+    public function test_a_stock_out_on_the_forecast_engines_verdict_uses_the_forecasts_daily_rate(): void
+    {
+        $this->costedProduct();
+        $this->salesComplete();
+        $this->stockForecast(self::ASIN, '2026-12-05', null);
+        // Decision 2026-12-10: the row's verdict came from the forecast, at 20 a day against a 30-day average of 10.
+        DB::table('stock_forecast')->update(['basis' => 'forecast', 'forecast_daily_units' => 20]);
+
+        $this->evaluate();
+
+        $signal = Incident::sole()->signals->sole();
+        $this->assertSame('stock_out@2', $signal->rule_version);
+        $this->assertEquals([280, 20, 'forecast'], [$signal->evidence_json['lost_units'], $signal->evidence_json['daily_units'], $signal->evidence_json['basis']], '20 a day × 14 days');
+        $this->assertSame(3360.0, $signal->weighted_exposure);
+    }
+
     public function test_a_stock_out_with_a_po_arriving_in_time_is_not_flagged(): void
     {
         $this->costedProduct();

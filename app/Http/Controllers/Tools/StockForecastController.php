@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Tools;
 
 use App\Http\Controllers\Controller;
+use App\Models\ForecastRun;
 use App\Models\Product;
 use App\Models\StockCin7Param;
 use App\Models\StockForecast;
@@ -14,7 +15,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
-/** Stock Forecast, ported from the old app unchanged apart from the page's design and its data-freshness line. */
+/**
+ * Stock Forecast, ported from the old app. Since the decision of 2026-12-10
+ * each row's verdict comes from the forecast engine (StockRisk), and the page
+ * says which rows still use the 30-day average.
+ */
 class StockForecastController extends Controller
 {
     public function index(StockForecastService $service): View
@@ -48,6 +53,7 @@ class StockForecastController extends Controller
         }
 
         $counts = $rows->countBy('risk_status');
+        $forecastRunId = $rows->firstWhere('basis', 'forecast')?->forecast_run_id;
 
         return view('tools.stock-forecast.index', [
             'lastRunDate' => $latestRunDate,
@@ -60,6 +66,9 @@ class StockForecastController extends Controller
                 'no_sales_data' => $counts['no_sales_data'] ?? 0,
                 'no_inventory_data' => $counts['no_inventory_data'] ?? 0,
             ],
+            'forecastRun' => $forecastRunId ? ForecastRun::find($forecastRunId) : null,
+            // Products with a verdict that the 30-day average decided: the model had no forecast for them.
+            'onAverage' => $rows->where('basis', '!=', 'forecast')->where('risk_status', '!=', 'no_inventory_data')->count(),
             'cin7Params' => StockCin7Param::current(),
             'productCount' => Product::active()->count(),
         ]);
