@@ -23,6 +23,8 @@ use Illuminate\Support\Facades\DB;
  */
 class StockoutIntervalDerivationService
 {
+    use ScopedToStore;
+
     public function __construct(protected CatalogEligibilityResolver $catalog) {}
 
     /** @return array{intervals_written: int, products_processed: int, products_skipped: int} */
@@ -31,6 +33,7 @@ class StockoutIntervalDerivationService
         $eligibility = $this->catalog->resolve();
 
         $rows = DB::table('inventory_history_daily')
+            ->where('store', $this->store)
             ->orderBy('product_title')
             ->orderBy('day')
             ->get(['product_title', 'day']);
@@ -64,6 +67,7 @@ class StockoutIntervalDerivationService
             foreach ($this->mergeConsecutiveDays($days->pluck('day')) as [$start, $end]) {
                 foreach ($variants as $variant) {
                     $intervals[] = [
+                        'store' => $this->store,
                         'variant_id' => $variant['id'],
                         'sku' => $variant['sku'],
                         'product_title' => $entry['title'],
@@ -79,7 +83,7 @@ class StockoutIntervalDerivationService
             }
         }
 
-        DB::table('variant_availability_intervals')->where('source', 'reconstructed')->delete();
+        DB::table('variant_availability_intervals')->where('store', $this->store)->where('source', 'reconstructed')->delete();
 
         foreach (array_chunk($intervals, 500) as $chunk) {
             DB::table('variant_availability_intervals')->insert($chunk);

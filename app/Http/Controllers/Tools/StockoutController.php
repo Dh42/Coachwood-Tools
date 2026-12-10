@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Tools;
 
 use App\Http\Controllers\Controller;
+use App\Services\Stockout\StockoutStore;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -13,19 +14,24 @@ use Illuminate\View\View;
  * BioSteel Shopify Lost Sales (renamed from Stockout, decision D7). Ported
  * from the old app; the page is rebuilt on the new design. Fix: found issue
  * 20 (malformed date filters returned a 500; such a date is now ignored).
+ *
+ * One page per store: the route says which (BioSteel when it doesn't), and
+ * every query is scoped to that store.
  */
 class StockoutController extends Controller
 {
     private const PER_PAGE = 50;
 
-    public function index(Request $request): View
+    public function index(Request $request, string $store = StockoutStore::DEFAULT): View
     {
+        $store = StockoutStore::key($store);
+
         // lost_sales_estimates is append-only (each run keeps every prior
         // run's rows, per the brief's "recomputed, never edited in place"
         // rule) — the dashboard only ever shows the single latest batch,
         // identified by its shared computed_at timestamp, not the whole
         // accumulated history.
-        $latestComputedAt = DB::table('lost_sales_estimates')->max('computed_at');
+        $latestComputedAt = DB::table('lost_sales_estimates')->where('store', $store)->max('computed_at');
 
         // No params at all -> "All time" (this tool's original, already-seen
         // default) — same "presence, not value" convention as PO Stats'
@@ -44,7 +50,7 @@ class StockoutController extends Controller
         $confidenceCounts = ['normal' => 0, 'thin_fallback' => 0, 'insufficient_data' => 0];
 
         if ($latestComputedAt !== null) {
-            $query = DB::table('lost_sales_estimates')->where('computed_at', $latestComputedAt);
+            $query = DB::table('lost_sales_estimates')->where('store', $store)->where('computed_at', $latestComputedAt);
 
             // Overlap filter, not "started within the range" — a stockout
             // that began before the window and is still ongoing (or ended
@@ -103,13 +109,16 @@ class StockoutController extends Controller
         }
 
         $historicalCoverage = [
-            'inventory_from' => DB::table('inventory_history_daily')->min('day'),
-            'inventory_to' => DB::table('inventory_history_daily')->max('day'),
-            'sales_from' => DB::table('sales_history_daily')->min('day'),
-            'sales_to' => DB::table('sales_history_daily')->max('day'),
+            'inventory_from' => DB::table('inventory_history_daily')->where('store', $store)->min('day'),
+            'inventory_to' => DB::table('inventory_history_daily')->where('store', $store)->max('day'),
+            'sales_from' => DB::table('sales_history_daily')->where('store', $store)->min('day'),
+            'sales_to' => DB::table('sales_history_daily')->where('store', $store)->max('day'),
         ];
 
         return view('tools.biosteel-shopify-lost-sales.index', [
+            'store' => $store,
+            'brand' => StockoutStore::label($store),
+            'toolSlug' => StockoutStore::toolSlug($store),
             'estimates' => $estimates,
             'summary' => $summary,
             'confidenceCounts' => $confidenceCounts,

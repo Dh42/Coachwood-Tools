@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\PicksLostSalesStore;
 use App\Services\Stockout\StockoutIntervalDerivationService;
 use Illuminate\Console\Command;
 
@@ -14,16 +15,22 @@ use Illuminate\Console\Command;
  */
 class StockoutDeriveIntervalsCommand extends Command
 {
-    protected $signature = 'stockout:derive-intervals';
+    use PicksLostSalesStore;
+
+    protected $signature = 'stockout:derive-intervals {--store=BS : BS (BioSteel) or CP (Canadian Protein)}';
 
     protected $description = 'Derives variant_availability_intervals from inventory_history_daily and the live catalog\'s eligibility';
 
     public function handle(StockoutIntervalDerivationService $service): int
     {
+        if (($store = $this->lostSalesStore()) === null || $this->refusedBeforeTheMove($store)) {
+            return self::FAILURE;
+        }
+
         $this->info('Deriving stockout intervals...');
 
         try {
-            $result = $service->derive();
+            $result = $service->forStore($store)->derive();
         } catch (\Throwable $e) {
             $this->error("  FAILED: {$e->getMessage()}");
 

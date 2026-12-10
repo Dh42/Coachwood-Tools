@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\PicksLostSalesStore;
 use App\Services\Stockout\InventorySnapshotService;
 use Illuminate\Console\Command;
 
@@ -12,16 +13,22 @@ use Illuminate\Console\Command;
  */
 class StockoutSnapshotInventoryCommand extends Command
 {
-    protected $signature = 'stockout:snapshot-inventory';
+    use PicksLostSalesStore;
+
+    protected $signature = 'stockout:snapshot-inventory {--store=BS : BS (BioSteel) or CP (Canadian Protein)}';
 
     protected $description = 'Sweeps current inventory quantities for every tracked variant and writes raw snapshot rows';
 
     public function handle(InventorySnapshotService $service): int
     {
+        if (($store = $this->lostSalesStore()) === null) {
+            return self::FAILURE;
+        }
+
         $this->info('Sweeping inventory levels...');
 
         try {
-            $result = $service->sweep();
+            $result = $service->forStore($store)->sweep();
             $this->info("  {$result['pages']} page(s), {$result['rows_written']} row(s) written.");
         } catch (\Throwable $e) {
             $this->error("  FAILED: {$e->getMessage()}");

@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
- * Thin GraphQL Admin API client for the BioSteel store — same leaky-bucket
+ * Thin GraphQL Admin API client for one Lost Sales store (BioSteel unless
+ * forStore() says otherwise; see StockoutStore). Originally for the BioSteel store — same leaky-bucket
  * retry design as Combined Shipping's ShopifyGraphQlClient (confirmed live,
  * 2026-09-15, against the same store's throttleStatus shape); not shared
  * code with that class since it's brand-parameterized for a two-store tool
@@ -27,6 +28,8 @@ use RuntimeException;
  */
 class ShopifyGraphQlClient
 {
+    use ScopedToStore;
+
     private const MAX_ATTEMPTS = 5;
 
     private const ASSUMED_QUERY_COST = 150;
@@ -43,14 +46,16 @@ class ShopifyGraphQlClient
      */
     public function query(string $query, array $variables = [], bool $isRetryAfterReauth = false): array
     {
-        $store = (string) config('stockout.shopify.store');
+        $store = (string) $this->setting('shopify.store');
 
         if (blank($store)) {
-            throw new RuntimeException('Stockout Shopify store is blank — set SHOPIFY_STORE.');
+            throw new RuntimeException($this->store === StockoutStore::DEFAULT
+                ? 'Stockout Shopify store is blank — set SHOPIFY_STORE.'
+                : "The {$this->store} Lost Sales Shopify store is blank: set SHOPIFY_{$this->store}_STORE.");
         }
 
         $token = $this->resolveAccessToken();
-        $version = config('stockout.api_version');
+        $version = $this->setting('api_version');
         $url = "https://{$store}/admin/api/{$version}/graphql.json";
 
         for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
@@ -70,7 +75,7 @@ class ShopifyGraphQlClient
             // token, rather than surfacing a confusing auth error to the
             // caller for something this class can self-heal.
             if ($response->status() === 401 && ! $isRetryAfterReauth) {
-                Cache::forget(self::TOKEN_CACHE_KEY);
+                Cache::forget($this->tokenCacheKey());
 
                 return $this->query($query, $variables, true);
             }
@@ -80,6 +85,7 @@ class ShopifyGraphQlClient
             $cost = $body['extensions']['cost'] ?? null;
 
             Log::info('Stockout Shopify GraphQL call', [
+                'store' => $this->store,
                 'attempt' => $attempt,
                 'status' => $response->status(),
                 'query_cost' => $cost['actualQueryCost'] ?? null,
@@ -103,7 +109,7 @@ class ShopifyGraphQlClient
 
     private function resolveAccessToken(): string
     {
-        $configured = (string) config('stockout.shopify.access_token');
+        $configured = (string) $this->setting('shopify.access_token');
 
         if (filled($configured)) {
             return $configured;
@@ -113,17 +119,25 @@ class ShopifyGraphQlClient
         // expires_in exactly — Cache::remember() needs the TTL before the
         // token call returns anyway. Confirmed live 2026-09-27 at ~24h
         // (86399s); this stays comfortably under that with room to spare.
-        return Cache::remember(self::TOKEN_CACHE_KEY, self::CACHE_TTL_SECONDS, fn () => $this->fetchNewAccessToken());
+        return Cache::remember($this->tokenCacheKey(), self::CACHE_TTL_SECONDS, fn () => $this->fetchNewAccessToken());
+    }
+
+    /** One cached token per store; BioSteel keeps the key it has always had. */
+    private function tokenCacheKey(): string
+    {
+        return $this->store === StockoutStore::DEFAULT ? self::TOKEN_CACHE_KEY : self::TOKEN_CACHE_KEY.':'.strtolower($this->store);
     }
 
     private function fetchNewAccessToken(): string
     {
-        $store = (string) config('stockout.shopify.store');
-        $clientId = (string) config('stockout.shopify.client_id');
-        $clientSecret = (string) config('stockout.shopify.client_secret');
+        $store = (string) $this->setting('shopify.store');
+        $clientId = (string) $this->setting('shopify.client_id');
+        $clientSecret = (string) $this->setting('shopify.client_secret');
 
         if (blank($clientId) || blank($clientSecret)) {
-            throw new RuntimeException('Stockout Shopify credentials are blank — set STOCKOUT_SHOPIFY_CLIENT_ID/STOCKOUT_SHOPIFY_CLIENT_SECRET.');
+            $prefix = StockoutStore::envPrefix($this->store);
+
+            throw new RuntimeException("Stockout Shopify credentials are blank — set {$prefix}SHOPIFY_CLIENT_ID/{$prefix}SHOPIFY_CLIENT_SECRET.");
         }
 
         $response = Http::timeout(30)
@@ -140,7 +154,7 @@ class ShopifyGraphQlClient
             throw new RuntimeException('Failed to obtain a Stockout Shopify access token via client_credentials grant (HTTP '.$response->status().').');
         }
 
-        Log::info('Stockout Shopify access token refreshed', ['expires_in' => $response->json('expires_in')]);
+        Log::info('Stockout Shopify access token refreshed', ['store' => $this->store, 'expires_in' => $response->json('expires_in')]);
 
         return $token;
     }

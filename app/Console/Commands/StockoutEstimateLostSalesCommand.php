@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\PicksLostSalesStore;
 use App\Services\Stockout\LostSalesEstimationService;
 use Illuminate\Console\Command;
 
@@ -13,16 +14,22 @@ use Illuminate\Console\Command;
  */
 class StockoutEstimateLostSalesCommand extends Command
 {
-    protected $signature = 'stockout:estimate-lost-sales';
+    use PicksLostSalesStore;
+
+    protected $signature = 'stockout:estimate-lost-sales {--store=BS : BS (BioSteel) or CP (Canadian Protein)}';
 
     protected $description = 'Computes gross lost-sales estimates for every stockout interval using a trailing in-stock-day sales baseline';
 
     public function handle(LostSalesEstimationService $service): int
     {
+        if (($store = $this->lostSalesStore()) === null || $this->refusedBeforeTheMove($store)) {
+            return self::FAILURE;
+        }
+
         $this->info('Estimating lost sales...');
 
         try {
-            $result = $service->estimate();
+            $result = $service->forStore($store)->estimate();
         } catch (\Throwable $e) {
             $this->error("  FAILED: {$e->getMessage()}");
 

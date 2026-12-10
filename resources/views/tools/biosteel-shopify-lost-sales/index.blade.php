@@ -1,11 +1,18 @@
-{{-- BioSteel Shopify Lost Sales (renamed from Stockout, decision D7), ported onto the new design. Read-only. --}}
+{{-- Shopify Lost Sales, one page per store: BioSteel (renamed from Stockout, decision D7) and Canadian Protein. Read-only. --}}
 @php
+    $isBioSteel = $store === \App\Services\Stockout\StockoutStore::DEFAULT;
+    $routeName = "tools.{$toolSlug}.index";
+    $storeOption = $isBioSteel ? '' : ' --store='.$store;
     $tourSteps = [
-        ['element' => '#stockout-empty-state', 'intro' => __('No estimates yet — this tool has nothing to show until stockout:estimate-lost-sales has run at least once.')],
+        ['element' => '#stockout-empty-state', 'intro' => __('No estimates yet — this tool has nothing to show until stockout:estimate-lost-sales:option has run at least once.', ['option' => $storeOption])],
         ['element' => '#stockout-range-form', 'intro' => __("Filter to a preset window (7/14/30/60 days, or \"All time\") or pick a custom range and click Apply. The currently active preset stays highlighted. A stockout that overlaps the window counts, but only for its portion inside it — a long-running stockout isn't double-counted or clipped.")],
         ['element' => '#stockout-kpis', 'intro' => __('Totals for whatever range is currently selected above, plus a normal/thin/insufficient breakdown of how much to trust them.')],
-        ['element' => '#stockout-legend', 'intro' => __("Worth reading once: baseline demand comes from the 3 most recent in-stock days (widened to 14 if too thin), every figure is gross with one deliberate RTD→PET exception, and confidence is never buried — it's a column, not a footnote.")],
-        ['element' => '#stockout-table', 'intro' => __('Ranked by revenue lost, highest first — the ranking is the reliable part of this tool, the dollar total underneath is a rough estimate. A row marked "PET cover" has been shortened because a PET-bottle successor covered part of the stockout; the note under the product gives the exact numbers.')],
+        ['element' => '#stockout-legend', 'intro' => $isBioSteel
+            ? __("Worth reading once: baseline demand comes from the 3 most recent in-stock days (widened to 14 if too thin), every figure is gross with one deliberate RTD→PET exception, and confidence is never buried — it's a column, not a footnote.")
+            : __("Worth reading once: baseline demand comes from the 3 most recent in-stock days (widened to 14 if too thin), every figure is gross, and confidence is never buried — it's a column, not a footnote.")],
+        ['element' => '#stockout-table', 'intro' => $isBioSteel
+            ? __('Ranked by revenue lost, highest first — the ranking is the reliable part of this tool, the dollar total underneath is a rough estimate. A row marked "PET cover" has been shortened because a PET-bottle successor covered part of the stockout; the note under the product gives the exact numbers.')
+            : __('Ranked by revenue lost, highest first — the ranking is the reliable part of this tool, the dollar total underneath is a rough estimate.')],
     ];
     $confidence = [
         'normal' => ['tone' => 'good', 'icon' => 'check', 'label' => __('Normal')],
@@ -18,8 +25,8 @@
         'query' => ['start' => now()->subDays($days)->toDateString(), 'end' => $today],
     ])->push(['label' => __('All time'), 'query' => []]);
 @endphp
-<x-layouts.app title="BioSteel Shopify Lost Sales" breadcrumb="BioSteel Shopify">
-    <x-slot:subtitle>{{ __('BioSteel core products only (merch excluded). Every figure below is a gross estimate, not an exact count — the ranking is the reliable part, the dollar total is a rough approximation. See "How this is calculated" below before quoting a number.') }}</x-slot:subtitle>
+<x-layouts.app :title="$brand.' Shopify Lost Sales'" :breadcrumb="$brand.' Shopify'">
+    <x-slot:subtitle>{{ $isBioSteel ? __('BioSteel core products only (merch excluded).') : __(':brand products sold on its Shopify store.', ['brand' => $brand]) }} {{ __('Every figure below is a gross estimate, not an exact count — the ranking is the reliable part, the dollar total is a rough approximation. See "How this is calculated" below before quoting a number.') }}</x-slot:subtitle>
     <x-slot:actions>
         <x-tour-button id="stockout-tour-btn" :steps="$tourSteps" />
     </x-slot:actions>
@@ -27,12 +34,12 @@
     @if (! $latestComputedAt)
         <x-card id="stockout-empty-state">
             <x-empty-state :title="__('No estimates yet')" icon="trend-down">
-                {{ __('No estimates yet. This is populated by') }} <code>stockout:estimate-lost-sales</code>{{ __(', run manually after the historical import commands — see README.') }}
+                {{ __('No estimates yet. This is populated by') }} <code>stockout:estimate-lost-sales{{ $storeOption }}</code>{{ __(', run manually after the historical import commands — see README.') }}
             </x-empty-state>
         </x-card>
     @else
         <x-card id="stockout-range-form">
-            <x-filter-bar :action="route('tools.biosteel-shopify-lost-sales.index')">
+            <x-filter-bar :action="route($routeName)">
                 <label class="field">
                     <span>{{ __('From') }}</span>
                     <input type="date" name="start" value="{{ $rangeStart }}" class="input">
@@ -46,7 +53,7 @@
                         @foreach ($presets as $preset)
                             @php $isOn = ($preset['query']['start'] ?? null) === $rangeStart && ($preset['query']['end'] ?? null) === $rangeEnd; @endphp
                             <a class="btn btn-sm {{ $isOn ? 'btn-primary' : '' }}" @if ($isOn) aria-current="true" @endif
-                               href="{{ route('tools.biosteel-shopify-lost-sales.index', $preset['query']) }}">{{ $preset['label'] }}</a>
+                               href="{{ route($routeName, $preset['query']) }}">{{ $preset['label'] }}</a>
                         @endforeach
                     </nav>
                 </x-slot:actions>
@@ -72,13 +79,15 @@
             <summary class="card-body font-semibold">{{ __('How this is calculated') }}</summary>
             <dl class="scope-list">
                 <dt>{{ __('Stockout intervals') }}</dt>
-                <dd>{{ __("Days a core product was tracked, set to stop selling at zero, active, and published to the Online Store — reconstructed from Shopify's own historical inventory data (day + product level, not exact per-SKU before this tool started capturing live data).") }}</dd>
+                <dd>{{ __("Days a product was tracked, set to stop selling at zero, active, and published to the Online Store — reconstructed from Shopify's own historical inventory data (day + product level, not exact per-SKU before this tool started capturing live data).") }}</dd>
                 <dt>{{ __('Baseline demand') }}</dt>
                 <dd>{{ __('The average of the 3 most recent days the product was actually in stock right before the stockout began. If those 3 days sold fewer than 3 units combined, widened to the most recent 14 in-stock days instead, flagged "thin" below.') }}</dd>
                 <dt>{{ __('Gross, not net') }}</dt>
                 <dd>{{ __('No adjustment for demand that shifted to a sibling flavor/size instead of being lost outright — every number here is the full gross estimate.') }}</dd>
+                @if ($isBioSteel)
                 <dt>{{ __('RTD → PET exception') }}</dt>
                 <dd>{{ __("One deliberate exception to \"gross, not net\": when an old RTD tetra-pack SKU is out of stock but its PET-bottle successor is in stock, that's not a real lost sale. A row marked \"PET cover\" has been shortened to only the day(s) both were unavailable; the note under the product gives the exact numbers.") }}</dd>
+                @endif
                 <dt>{{ __('Confidence') }}</dt>
                 <dd>
                     <ul class="flex flex-col gap-2">
@@ -101,7 +110,7 @@
             @if ($estimates->isEmpty())
                 <x-empty-state :title="__('No stockouts in this range')" icon="trend-down">{{ __('Try a wider range, or All time.') }}</x-empty-state>
             @else
-                <x-data-table caption="Stockouts by revenue lost" csv="biosteel-shopify-lost-sales.csv">
+                <x-data-table caption="Stockouts by revenue lost" :csv="$toolSlug.'.csv'">
                     <thead>
                         <tr>
                             <x-th sort>{{ __('Product') }}</x-th>

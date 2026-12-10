@@ -131,6 +131,18 @@ class ImportLostSalesTest extends TestCase
         $this->assertSame(12, DB::table('inventory_history_daily')->where('id', 5)->value('ending_inventory_units'));
     }
 
+    public function test_another_stores_history_is_left_alone(): void
+    {
+        // Canadian Protein's own pull of the same product and day (made up).
+        DB::table('inventory_history_daily')->insert(['store' => 'CP', 'product_title' => 'Made-up Mix', 'day' => '2026-01-02', 'ending_inventory_units' => 555, 'ingested_at' => '2026-11-01 00:00:00']);
+
+        $this->artisan('legacy:import-lost-sales')->assertSuccessful();
+
+        $this->assertSame(555, DB::table('inventory_history_daily')->where(['store' => 'CP', 'day' => '2026-01-02'])->value('ending_inventory_units'));
+        $this->assertSame(12, DB::table('inventory_history_daily')->where(['store' => 'BS', 'day' => '2026-01-02'])->value('ending_inventory_units'));
+        $this->artisan('compare:lost-sales')->expectsOutputToContain('Everything matches.')->assertSuccessful();
+    }
+
     public function test_running_it_again_changes_nothing(): void
     {
         $this->artisan('legacy:import-lost-sales')->assertSuccessful();

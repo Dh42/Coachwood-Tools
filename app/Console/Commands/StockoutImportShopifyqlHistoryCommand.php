@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\PicksLostSalesStore;
 use App\Services\Stockout\HistoricalInventoryImportService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
@@ -14,12 +15,18 @@ use Illuminate\Support\Carbon;
  */
 class StockoutImportShopifyqlHistoryCommand extends Command
 {
-    protected $signature = 'stockout:import-shopifyql-history {--since=} {--until=}';
+    use PicksLostSalesStore;
+
+    protected $signature = 'stockout:import-shopifyql-history {--since=} {--until=} {--store=BS : BS (BioSteel) or CP (Canadian Protein)}';
 
     protected $description = 'Backfills historical out-of-stock days from Shopify\'s ShopifyQL inventory dataset into inventory_history_daily';
 
     public function handle(HistoricalInventoryImportService $service): int
     {
+        if (($store = $this->lostSalesStore()) === null) {
+            return self::FAILURE;
+        }
+
         $since = $this->option('since') ? Carbon::parse($this->option('since')) : now()->startOfYear();
         $until = $this->option('until') ? Carbon::parse($this->option('until')) : now();
 
@@ -32,7 +39,7 @@ class StockoutImportShopifyqlHistoryCommand extends Command
         $this->info("Importing historical inventory from {$since->toDateString()} to {$until->toDateString()}...");
 
         try {
-            $result = $service->import($since, $until);
+            $result = $service->forStore($store)->import($since, $until);
         } catch (\Throwable $e) {
             $this->error("  FAILED: {$e->getMessage()}");
 

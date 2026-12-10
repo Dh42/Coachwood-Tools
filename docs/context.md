@@ -7,6 +7,41 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-12-10: Lost Sales for Canadian Protein
+
+### What changed
+- **Before this, verified:** Lesley committed the 429 fix and housekeeping as `db07847` and pushed.
+- **Why:** Lesley: "lets go ahead with your next suggestion". Taken as the first of the three later items, which decision D7 already promised. Built on defaults, recorded in `docs/decisions.md` (2026-12-10).
+- **One tool, two stores:** `App\Services\Stockout\StockoutStore` names the stores. BioSteel (`BS`) keeps its settings at the top of `config/stockout.php`; Canadian Protein (`CP`) has a block under `stockout.stores`.
+  - The Shopify client and the six services have `forStore()` (trait `ScopedToStore`). Without it they are BioSteel's, so nothing existing changed.
+  - Migration `2026_12_21_000001` adds `store` (default `BS`) to the six Lost Sales tables. The two daily history tables are now unique on store, product and day.
+  - Every `stockout:*` command but the clean-up takes `--store`.
+- **New tool:** `canadian-protein-shopify-lost-sales`, in the "Canadian Protein Shopify" group, with its own permission. Same page: the RTD-to-PET text shows only for BioSteel.
+- **Webhook:** `/webhooks/shopify/inventory-levels-update/cp`, checked against the store's own secret. `stockout:register-webhook --store=CP` is gated like BioSteel's.
+- **Sweep:** `stockout:snapshot-inventory --store=CP` is registered switched off.
+- **The old-app import:**
+  - `legacy:import-lost-sales` and `compare:lost-sales` now touch only `BS` history rows.
+  - They still mirror intervals and estimates whole, IDs included. So `derive-intervals` and `estimate-lost-sales` refuse another store until `cutover:move lost-sales`.
+
+### Tests
+- All 1,609 pass in parallel on SQLite and on MariaDB 10.11.14 (private server, stopped afterwards; port 33099 free). Pint is clean.
+- **New:** 12 in `CanadianProteinLostSalesTest`, 1 in `ImportLostSalesTest`. No existing test was changed.
+- **Not done:** the migration's `down()` wasn't run, and the Canadian Protein page wasn't opened in a browser. Its layout is the BioSteel page's.
+
+### Verified, from docs, assumed
+- **Assumed:** the Canadian Protein store's ShopifyQL history and catalog behave like BioSteel's. Nothing has run against that store.
+- **Assumed:** Shopify IDs don't repeat across stores, so `inventory_item_variants` keeps its one-column key.
+- **From docs:** MariaDB 10.3 and later adds a column with a default without rewriting the table, so the change to `inventory_snapshots` should be quick on the server.
+- **Not known here:** whether `lost-sales` has moved on the server. `cutover:status` is on the queue.
+
+### Open questions
+- Which Canadian Protein products shouldn't count? Nothing is excluded yet.
+- Is one stock location right for Canadian Protein? The estimates use Shopify's product-level history, so it doesn't matter yet.
+- The other two later items still need scope: Canadian Protein's Shopify store as a retailer price source, and automated collection of other retailers' prices.
+
+### Next step
+- Lesley commits and pushes, creates the Canadian Protein Shopify app, then runs `docs/server-queue.md`.
+
 ## 2026-12-10: 429 handling in the Amazon client; housekeeping
 
 ### What changed

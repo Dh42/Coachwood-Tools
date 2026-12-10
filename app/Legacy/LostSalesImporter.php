@@ -19,11 +19,17 @@ use Illuminate\Support\Facades\DB;
  * - inventory_snapshots is not copied (spec 14.1): this app's own sweep
  *   fills it, and the 90-day clean-up keeps it small
  *
+ * The old app has BioSteel only, so every row copied is store `BS`, and
+ * only `BS` rows are matched. Intervals and estimates are mirrored whole,
+ * which is why another store's wait for the move (PicksLostSalesStore).
+ *
  * Reports counts only.
  */
 final class LostSalesImporter
 {
     private const CHUNK = 1000;
+
+    public const STORE = 'BS';
 
     public const HISTORY = [
         'inventory_history_daily' => ['product_title', 'day', 'ending_inventory_units', 'ingested_at', 'created_at', 'updated_at'],
@@ -84,14 +90,14 @@ final class LostSalesImporter
             }
             $first = false;
 
-            $here = $this->db->table($table)->whereIn('product_title', $rows->pluck('product_title')->unique()->values())
+            $here = $this->db->table($table)->where('store', self::STORE)->whereIn('product_title', $rows->pluck('product_title')->unique()->values())
                 ->whereBetween('day', [$rows->min('day'), $rows->max('day')])
                 ->get(['product_title', 'day'])->map($key)->flip();
             $existing = $rows->filter(fn ($row) => isset($here[$key($row)]))->count();
 
             $this->db->table($table)->upsert(
-                $rows->map(fn ($row) => array_intersect_key((array) $row, array_flip($columns)))->all(),
-                ['product_title', 'day'],
+                $rows->map(fn ($row) => ['store' => self::STORE] + array_intersect_key((array) $row, array_flip($columns)))->all(),
+                ['store', 'product_title', 'day'],
                 array_values(array_diff($columns, ['product_title', 'day', 'created_at'])),
             );
 

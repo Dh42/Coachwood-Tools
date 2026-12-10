@@ -35,6 +35,8 @@ use RuntimeException;
  */
 class HistoricalInventoryImportService
 {
+    use ScopedToStore;
+
     private const CHUNK_DAYS = 2;
 
     // Shopify's own apparent per-request cap on shopifyqlQuery's tableData
@@ -48,7 +50,7 @@ class HistoricalInventoryImportService
     /** @return array{chunks: int, rows_written: int, rows_excluded: int} */
     public function import(CarbonInterface $since, CarbonInterface $until): array
     {
-        $excludedTitles = collect(config('stockout.excluded_product_titles', []))
+        $excludedTitles = collect($this->setting('excluded_product_titles', []))
             ->map(fn (string $title) => mb_strtolower(trim($title)))
             ->all();
 
@@ -82,6 +84,7 @@ class HistoricalInventoryImportService
                 }
 
                 $batch[] = [
+                    'store' => $this->store,
                     'product_title' => $title,
                     'day' => $row['day'],
                     'ending_inventory_units' => (int) $row['ending_inventory_units'],
@@ -94,7 +97,7 @@ class HistoricalInventoryImportService
             foreach (array_chunk($batch, 500) as $insertChunk) {
                 DB::table('inventory_history_daily')->upsert(
                     $insertChunk,
-                    ['product_title', 'day'],
+                    ['store', 'product_title', 'day'],
                     ['ending_inventory_units', 'ingested_at', 'updated_at']
                 );
             }

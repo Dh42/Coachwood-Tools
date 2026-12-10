@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\PicksLostSalesStore;
 use App\Services\Stockout\ShopifyGraphQlClient;
+use App\Services\Stockout\StockoutStore;
 use App\Support\ExternalWrites;
 use App\Support\ExternalWritesDisabled;
 use Illuminate\Console\Command;
@@ -23,7 +25,9 @@ use Illuminate\Console\Command;
  */
 class StockoutRegisterWebhookCommand extends Command
 {
-    protected $signature = 'stockout:register-webhook';
+    use PicksLostSalesStore;
+
+    protected $signature = 'stockout:register-webhook {--store=BS : BS (BioSteel) or CP (Canadian Protein)}';
 
     protected $description = 'Registers the inventory_levels/update webhook subscription with Shopify, if not already registered';
 
@@ -47,10 +51,16 @@ class StockoutRegisterWebhookCommand extends Command
 
     public function handle(ShopifyGraphQlClient $client): int
     {
-        $callbackUrl = config('stockout.webhook_callback_url');
+        if (($store = $this->lostSalesStore()) === null) {
+            return self::FAILURE;
+        }
 
-        if (blank(config('stockout.webhook_secret'))) {
-            $this->error('stockout.webhook_secret (STOCKOUT_SHOPIFY_CLIENT_SECRET) is blank — set it before registering, or every delivered webhook will be rejected with 401.');
+        $client = $client->forStore($store);
+        $env = StockoutStore::envPrefix($store);
+        $callbackUrl = StockoutStore::config($store, 'webhook_callback_url');
+
+        if (blank(StockoutStore::config($store, 'webhook_secret'))) {
+            $this->error("stockout.webhook_secret ({$env}SHOPIFY_CLIENT_SECRET) is blank — set it before registering, or every delivered webhook will be rejected with 401.");
 
             return self::FAILURE;
         }
@@ -66,8 +76,8 @@ class StockoutRegisterWebhookCommand extends Command
         // makes it, and Shopify signs deliveries with that app's secret. A
         // fixed token from another app means every delivery fails with 401.
         $this->line('Acting as the Shopify app "'.($existing['data']['currentAppInstallation']['app']['title'] ?? 'unknown').'".');
-        if (filled(config('stockout.shopify.access_token'))) {
-            $this->warn('STOCKOUT_SHOPIFY_ACCESS_TOKEN is set, so the subscription belongs to the app that token came from. Deliveries are checked against STOCKOUT_SHOPIFY_CLIENT_SECRET: unless that is the same app (normally Stockout), every one is rejected. Leave the token blank on the server.');
+        if (filled(StockoutStore::config($store, 'shopify.access_token'))) {
+            $this->warn("{$env}SHOPIFY_ACCESS_TOKEN is set, so the subscription belongs to the app that token came from. Deliveries are checked against {$env}SHOPIFY_CLIENT_SECRET: unless that is the same app (normally Stockout), every one is rejected. Leave the token blank on the server.");
         }
 
         foreach ($existing['data']['webhookSubscriptions']['edges'] ?? [] as $edge) {

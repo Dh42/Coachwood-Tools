@@ -142,4 +142,31 @@ return [
     'rtd_successor_sku_prefix_to_strip' => 'RTD-',
     'rtd_successor_sku_suffix_to_append' => '-PET',
 
+    // Every store but BioSteel, whose settings are the ones above (see
+    // App\Services\Stockout\StockoutStore). Each needs its own Shopify
+    // custom app on that store, with the same access as BioSteel's
+    // (products, inventory, locations, reports), because a webhook is
+    // signed with the secret of the app that subscribed to it.
+    //
+    // Canadian Protein (added 2026-12-10): nothing is excluded yet. Titles,
+    // product types and variants go in the three lists once the first
+    // results show what shouldn't count. It has no RTD-to-PET rule.
+    'stores' => [
+        'CP' => [
+            'label' => 'Canadian Protein',
+            'tool_slug' => 'canadian-protein-shopify-lost-sales',
+            'shopify' => [
+                'store' => env('SHOPIFY_CP_STORE'),
+                'client_id' => env('STOCKOUT_CP_SHOPIFY_CLIENT_ID'),
+                'client_secret' => env('STOCKOUT_CP_SHOPIFY_CLIENT_SECRET'),
+                'access_token' => env('STOCKOUT_CP_SHOPIFY_ACCESS_TOKEN'),
+            ],
+            'webhook_secret' => env('STOCKOUT_CP_SHOPIFY_CLIENT_SECRET'),
+            'webhook_callback_url' => env('APP_URL').'/webhooks/shopify/inventory-levels-update/cp',
+            'excluded_product_titles' => [],
+            'excluded_variant_ids' => [],
+            'excluded_product_types' => [],
+        ],
+    ],
+
 ];

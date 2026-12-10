@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Webhooks;
 
 use App\Http\Controllers\Controller;
 use App\Services\Stockout\InventorySnapshotService;
+use App\Services\Stockout\StockoutStore;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -17,7 +18,8 @@ use Illuminate\Http\Response;
  */
 class ShopifyInventoryWebhookController extends Controller
 {
-    public function __invoke(Request $request, InventorySnapshotService $service): Response
+    /** One URL per store (routes/webhooks.php); without one it's BioSteel's. */
+    public function __invoke(Request $request, InventorySnapshotService $service, string $store = StockoutStore::DEFAULT): Response
     {
         $payload = $request->json()->all();
 
@@ -31,7 +33,7 @@ class ShopifyInventoryWebhookController extends Controller
 
         $capturedAt = isset($payload['updated_at']) ? Carbon::parse($payload['updated_at']) : now();
 
-        $service->recordWebhookEvent(
+        $service->forStore($store)->recordWebhookEvent(
             "gid://shopify/InventoryItem/{$inventoryItemId}",
             "gid://shopify/Location/{$locationId}",
             (int) $available,

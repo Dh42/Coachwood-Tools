@@ -90,6 +90,15 @@ Route::middleware(['auth', 'permission:tool.biosteel-shopify-lost-sales'])
     ->get('tools/biosteel-shopify-lost-sales', [StockoutController::class, 'index'])
     ->name('tools.biosteel-shopify-lost-sales.index');
 
+// The same page for each other store (config/stockout.php), under that
+// store's own tool and permission.
+foreach (config('stockout.stores', []) as $lostSalesStore => $lostSalesConfig) {
+    Route::middleware(['auth', "permission:tool.{$lostSalesConfig['tool_slug']}"])
+        ->get("tools/{$lostSalesConfig['tool_slug']}", [StockoutController::class, 'index'])
+        ->defaults('store', $lostSalesStore)
+        ->name("tools.{$lostSalesConfig['tool_slug']}.index");
+}
+
 Route::get('tools/stockout', fn (Request $request) => redirect()->route('tools.biosteel-shopify-lost-sales.index', $request->query(), 301))
     ->name('tools.stockout.redirect');
 

@@ -11,6 +11,15 @@ Route::post('/webhooks/shopify/inventory-levels-update', ShopifyInventoryWebhook
     ->middleware('verify.shopify-webhook')
     ->name('webhooks.shopify.inventory-levels-update');
 
+// Lost Sales for the other stores: one URL each, checked against that
+// store's own app secret.
+foreach (array_keys(config('stockout.stores', [])) as $lostSalesStore) {
+    Route::post('/webhooks/shopify/inventory-levels-update/'.strtolower($lostSalesStore), ShopifyInventoryWebhookController::class)
+        ->middleware("verify.shopify-webhook:stockout.stores.{$lostSalesStore}.webhook_secret")
+        ->defaults('store', $lostSalesStore)
+        ->name('webhooks.shopify.inventory-levels-update.'.strtolower($lostSalesStore));
+}
+
 // ASP Tracker: one receiver per store, each verified against that store's
 // own app secret. Every topic (orders/create|updated|cancelled,
 // refunds/create) lands here; X-Shopify-Topic tells them apart. Like the

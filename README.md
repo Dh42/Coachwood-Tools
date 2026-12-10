@@ -319,6 +319,13 @@ Ported from the old app's Stockout Lost Sales Estimator and renamed (decision D7
 - **Scheduled:** `stockout:snapshot-inventory` every 15 minutes (a read-only sweep of every tracked variant's stock into `inventory_snapshots`) and `stockout:prune-snapshots` hourly at :17 (keeps `STOCKOUT_SNAPSHOT_RETENTION_DAYS`, default 90). The clean-up runs wherever the sweep does.
 - **By hand:** `stockout:import-shopifyql-history` and `stockout:import-shopifyql-sales-history` (backfill the daily history from ShopifyQL), then `stockout:derive-intervals` and `stockout:estimate-lost-sales`. Not run here before cutover: the import copies the old app's results.
 - **Webhook:** `POST /webhooks/shopify/inventory-levels-update`, HMAC-checked with `STOCKOUT_SHOPIFY_CLIENT_SECRET`, one primary-key read and one insert. No subscription points at this app until cutover. `stockout:register-webhook` creates one only when `TOOLS_EXTERNAL_WRITES=true`.
+- **Canadian Protein (`/tools/canadian-protein-shopify-lost-sales`, `tool.canadian-protein-shopify-lost-sales`, decision 2026-12-10):** the same page and method for the second store. New here; the old app never had it.
+  - Every Lost Sales table has a `store` column, `BS` or `CP`. Every `stockout:*` command but the clean-up takes `--store=CP`; without it, it's BioSteel.
+  - It needs its own Shopify custom app on that store, with the same access as BioSteel's: `SHOPIFY_CP_STORE`, `STOCKOUT_CP_SHOPIFY_CLIENT_ID` and `STOCKOUT_CP_SHOPIFY_CLIENT_SECRET`.
+  - Nothing is excluded yet and there's no RTD-to-PET rule (`stockout.stores.CP` in `config/stockout.php`).
+  - `stockout:snapshot-inventory --store=CP` is registered switched off (Admin > Scheduler). The clean-up covers both stores.
+  - Its webhook is `POST /webhooks/shopify/inventory-levels-update/cp`, checked against its own app's secret.
+  - `stockout:derive-intervals --store=CP` and `stockout:estimate-lost-sales --store=CP` refuse until `cutover:move lost-sales`: until then `legacy:import-lost-sales` copies those two tables whole from the old app and would remove another store's rows. The history tables are safe: the import matches only `BS` rows.
 - **Settings:** `SHOPIFY_STORE`, and either `STOCKOUT_SHOPIFY_ACCESS_TOKEN` (used as it is) or `STOCKOUT_SHOPIFY_CLIENT_ID` and `STOCKOUT_SHOPIFY_CLIENT_SECRET` (the tool's own custom app; a token is then fetched and cached for 20 hours). The client secret is also what the webhook's signature is checked with, so it's needed at cutover.
 
 ### Pricing Intelligence (`/tools/pricing-intelligence`, `tool.pricing-intelligence`)
@@ -784,7 +791,7 @@ Subscriptions made through the API don't show in the Shopify admin. Each one bel
 **List** (read-only). This prints the app each client acts as, then each subscription's ID, topic and URL:
 
 ```bash
-# Lost Sales (Stockout app, BioSteel store)
+# Lost Sales (Stockout app, BioSteel store). For Canadian Protein, add ->forStore('CP') after the closing bracket of app(...)
 $PHP tinker --execute="print_r(app(App\Services\Stockout\ShopifyGraphQlClient::class)->query('{ currentAppInstallation { app { title } } webhookSubscriptions(first: 25) { edges { node { id topic uri createdAt } } } }')['data']);"
 
 # ASP Tracker, both stores

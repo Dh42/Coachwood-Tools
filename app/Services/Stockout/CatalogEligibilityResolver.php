@@ -37,6 +37,8 @@ use RuntimeException;
  */
 class CatalogEligibilityResolver
 {
+    use ScopedToStore;
+
     private const QUERY = <<<'GQL'
         query($cursor: String) {
             products(first: 100, after: $cursor, query: "status:active") {
@@ -64,11 +66,11 @@ class CatalogEligibilityResolver
     /** @return array<string, array{title: string, variants: list<array{id: string, sku: ?string}>}> keyed by lowercased, trimmed product title */
     public function resolve(): array
     {
-        $excludedTitles = collect(config('stockout.excluded_product_titles', []))
+        $excludedTitles = collect($this->setting('excluded_product_titles', []))
             ->map(fn (string $title) => mb_strtolower(trim($title)))
             ->all();
-        $excludedVariantIds = config('stockout.excluded_variant_ids', []);
-        $excludedProductTypes = collect(config('stockout.excluded_product_types', []))
+        $excludedVariantIds = $this->setting('excluded_variant_ids', []);
+        $excludedProductTypes = collect($this->setting('excluded_product_types', []))
             ->map(fn (string $type) => mb_strtolower(trim($type)))
             ->all();
 

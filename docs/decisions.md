@@ -2,6 +2,18 @@
 
 Each entry records a decision that replaces or adds to a default in `docs/build-spec.md`. Where this file and the spec differ, this file wins. Newest first.
 
+## 2026-12-10: Lost Sales for Canadian Protein
+
+Lesley: "lets go ahead with your next suggestion", the first of the three later items. These are defaults Claude chose; Lesley can change any of them.
+
+| Topic | Decision | Replaces |
+| --- | --- | --- |
+| Second store | Canadian Protein Shopify Lost Sales is the BioSteel tool for the second store: its own tool, URL (`/tools/canadian-protein-shopify-lost-sales`) and permission, in the "Canadian Protein Shopify" group. Same method and page. Every Lost Sales table has a `store` column (`BS` or `CP`) | D7 "a version for the other brand will follow" |
+| Shopify app | The store needs its own custom app, like BioSteel's, with `STOCKOUT_CP_SHOPIFY_CLIENT_ID` and `_SECRET`. No other tool's token is reused | New |
+| What counts | Nothing is excluded for Canadian Protein yet (BioSteel excludes merch and samples), and there is no RTD-to-PET rule. Exclusions go in `config/stockout.php` once the first results are seen | New |
+| Sweep | The 15-minute sweep for Canadian Protein is registered switched off. Nothing reads its rows yet, as for BioSteel | New |
+| Before the move | `stockout:derive-intervals` and `stockout:estimate-lost-sales` refuse another store until `cutover:move lost-sales`, because the old-app import copies those two tables whole | New |
+
 ## 2026-12-10: Stock Forecast's verdict, and no Slack
 
 Lesley, answering the two questions left open on 2026-12-05 and 2026-12-02: "no digest to slack, we do not use it. but yes on the stock risks".

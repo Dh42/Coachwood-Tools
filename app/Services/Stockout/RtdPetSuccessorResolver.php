@@ -21,6 +21,8 @@ use RuntimeException;
  */
 class RtdPetSuccessorResolver
 {
+    use ScopedToStore;
+
     private const QUERY = <<<'GQL'
         query($cursor: String) {
             productVariants(first: 100, after: $cursor, query: "sku:RTD-* OR sku:*-PET") {
@@ -38,6 +40,12 @@ class RtdPetSuccessorResolver
     /** @return array<string, string> lowercased old product_title => successor product_title (original casing) */
     public function resolve(): array
     {
+        // A BioSteel rule. Another store has no successors, and Shopify
+        // isn't asked.
+        if ($this->store !== StockoutStore::DEFAULT) {
+            return [];
+        }
+
         $prefix = (string) config('stockout.rtd_successor_sku_prefix_to_strip', 'RTD-');
         $suffix = (string) config('stockout.rtd_successor_sku_suffix_to_append', '-PET');
 

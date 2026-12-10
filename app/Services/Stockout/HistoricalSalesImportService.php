@@ -23,6 +23,8 @@ use RuntimeException;
  */
 class HistoricalSalesImportService
 {
+    use ScopedToStore;
+
     private const CHUNK_DAYS = 5;
 
     private const SUSPECTED_ROW_CAP = 1000;
@@ -32,7 +34,7 @@ class HistoricalSalesImportService
     /** @return array{chunks: int, rows_written: int, rows_excluded: int} */
     public function import(CarbonInterface $since, CarbonInterface $until): array
     {
-        $excludedTitles = collect(config('stockout.excluded_product_titles', []))
+        $excludedTitles = collect($this->setting('excluded_product_titles', []))
             ->map(fn (string $title) => mb_strtolower(trim($title)))
             ->all();
 
@@ -66,6 +68,7 @@ class HistoricalSalesImportService
                 }
 
                 $batch[] = [
+                    'store' => $this->store,
                     'product_title' => $title,
                     'day' => $row['day'],
                     'net_items_sold' => (int) $row['net_items_sold'],
@@ -79,7 +82,7 @@ class HistoricalSalesImportService
             foreach (array_chunk($batch, 500) as $insertChunk) {
                 DB::table('sales_history_daily')->upsert(
                     $insertChunk,
-                    ['product_title', 'day'],
+                    ['store', 'product_title', 'day'],
                     ['net_items_sold', 'net_sales', 'ingested_at', 'updated_at']
                 );
             }

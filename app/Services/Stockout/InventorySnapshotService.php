@@ -24,6 +24,8 @@ use RuntimeException;
  */
 class InventorySnapshotService
 {
+    use ScopedToStore;
+
     private const SWEEP_QUERY = <<<'GQL'
         query($cursor: String, $states: [String!]!) {
             productVariants(first: 100, after: $cursor) {
@@ -54,7 +56,7 @@ class InventorySnapshotService
     /** @return array{pages: int, rows_written: int} */
     public function sweep(): array
     {
-        $states = config('stockout.tracked_states');
+        $states = $this->setting('tracked_states');
         $capturedAt = now();
         $cursor = null;
         $pages = 0;
@@ -83,6 +85,7 @@ class InventorySnapshotService
                 }
 
                 $itemVariants[$item['id']] = [
+                    'store' => $this->store,
                     'inventory_item_id' => $item['id'],
                     'variant_id' => $variantId,
                     'created_at' => $capturedAt,
@@ -95,6 +98,7 @@ class InventorySnapshotService
 
                     foreach ($level['quantities'] as $q) {
                         $rows[] = [
+                            'store' => $this->store,
                             'inventory_item_id' => $item['id'],
                             'variant_id' => $variantId,
                             'location_id' => $locationId,
@@ -118,7 +122,7 @@ class InventorySnapshotService
         }
 
         foreach (array_chunk(array_values($itemVariants), 500) as $chunk) {
-            DB::table('inventory_item_variants')->upsert($chunk, ['inventory_item_id'], ['variant_id', 'updated_at']);
+            DB::table('inventory_item_variants')->upsert($chunk, ['inventory_item_id'], ['store', 'variant_id', 'updated_at']);
         }
 
         return ['pages' => $pages, 'rows_written' => count($rows)];
@@ -147,6 +151,7 @@ class InventorySnapshotService
         $variantId = $this->variantForItem($inventoryItemId);
 
         return InventorySnapshot::create([
+            'store' => $this->store,
             'inventory_item_id' => $inventoryItemId,
             'variant_id' => $variantId,
             'location_id' => $locationId,
@@ -167,13 +172,15 @@ class InventorySnapshotService
             return $variantId;
         }
 
-        $variantId = InventorySnapshot::where('inventory_item_id', $inventoryItemId)
+        $variantId = InventorySnapshot::where('store', $this->store)
+            ->where('inventory_item_id', $inventoryItemId)
             ->whereNotNull('variant_id')
             ->latest('captured_at')
             ->value('variant_id');
 
         if ($variantId !== null) {
             DB::table('inventory_item_variants')->insertOrIgnore([
+                'store' => $this->store,
                 'inventory_item_id' => $inventoryItemId,
                 'variant_id' => $variantId,
                 'created_at' => now(),

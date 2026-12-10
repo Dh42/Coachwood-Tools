@@ -38,6 +38,8 @@ use Illuminate\Support\Facades\DB;
  */
 class LostSalesEstimationService
 {
+    use ScopedToStore;
+
     private const PRIMARY_WINDOW_DAYS = 3;
 
     private const FALLBACK_WINDOW_DAYS = 14;
@@ -56,7 +58,7 @@ class LostSalesEstimationService
     /** @return array{estimates_written: int, skipped_no_baseline: int, fully_substituted: int} */
     public function estimate(): array
     {
-        $dataFloor = DB::table('sales_history_daily')->min('day');
+        $dataFloor = DB::table('sales_history_daily')->where('store', $this->store)->min('day');
 
         if ($dataFloor === null) {
             return ['estimates_written' => 0, 'skipped_no_baseline' => 0, 'fully_substituted' => 0];
@@ -65,18 +67,18 @@ class LostSalesEstimationService
         $dataFloor = Carbon::parse($dataFloor);
 
         $oosDays = [];
-        foreach (DB::table('inventory_history_daily')->select('product_title', 'day')->get() as $row) {
+        foreach (DB::table('inventory_history_daily')->where('store', $this->store)->select('product_title', 'day')->get() as $row) {
             $oosDays[$row->product_title][(string) $row->day] = true;
         }
 
         $sales = [];
-        foreach (DB::table('sales_history_daily')->select('product_title', 'day', 'net_items_sold', 'net_sales')->get() as $row) {
+        foreach (DB::table('sales_history_daily')->where('store', $this->store)->select('product_title', 'day', 'net_items_sold', 'net_sales')->get() as $row) {
             $sales[$row->product_title][(string) $row->day] = ['units' => (int) $row->net_items_sold, 'revenue' => (float) $row->net_sales];
         }
 
         $successors = $this->successorResolver->resolve();
 
-        $intervals = DB::table('variant_availability_intervals')->orderBy('started_at')->get();
+        $intervals = DB::table('variant_availability_intervals')->where('store', $this->store)->orderBy('started_at')->get();
 
         $now = now();
         $rows = [];
@@ -136,6 +138,7 @@ class LostSalesEstimationService
                 $rangeIsOngoing = $wasOngoing && $range['end']->equalTo($endedAt);
 
                 $rows[] = [
+                    'store' => $this->store,
                     'variant_availability_interval_id' => $interval->id,
                     'variant_id' => $interval->variant_id,
                     'sku' => $interval->sku,
