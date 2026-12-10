@@ -55,7 +55,7 @@ class RetailerPriceController extends Controller
             'tab' => $tab,
             'isAdmin' => $isAdmin,
             'reviewCount' => DB::table('retailer_product_matches')->whereIn('match_status', ['probable', 'needs_review'])->count(),
-            'lastPull' => DB::table('retailer_price_observations')->where('provider', ShopifyRetailPriceProvider::KEY)->max('last_seen_at'),
+            'lastPull' => DB::table('retailer_price_observations')->whereIn('provider', ShopifyRetailPriceProvider::keys())->max('last_seen_at'),
         ]);
     }
 

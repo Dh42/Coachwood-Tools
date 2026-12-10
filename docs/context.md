@@ -7,6 +7,34 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-12-10: Canadian Protein Shopify as a retailer price source
+
+### What changed
+- **Before this, verified:** Lesley committed Lost Sales for Canadian Protein as `d5bda7b` and pushed.
+- **Why:** Lesley: "lets continue on to the next", the second of the three later items. The Phase 2 plan already said the store "can be added later the same way".
+- **`ShopifyRetailPriceProvider` takes a brand.** `BS` is as before (`shopify_bs`, "BioSteel Shopify"); `CP` is new (`shopify_cp`, "Canadian Protein Shopify"). It uses the ASP Tracker's client and token for that store.
+- **`pricing:retail-prices` reads both.**
+  - A store whose store name or token isn't set is skipped with a line saying so.
+  - A store that fails makes the command fail; the other is still read.
+  - Listings are retired per store.
+- **Page:** the freshness badge uses the latest pull of either store. Nothing else on the page names a store.
+- **Migration `2026_12_22_000001`:** changes only the task's description in Admin > Scheduler.
+
+### Tests
+- All 1,612 pass in parallel on SQLite. Pint is clean.
+- **New:** 3 in `RetailerPricesTest` (skipped when not set up; both stores kept apart; one failing). No existing test changed, except that set-up now blanks the Canadian Protein settings.
+- No schema change (the migration edits one row), so no MariaDB run.
+
+### Verified, from docs, assumed
+- **Assumed:** the Canadian Protein token can read products. It reads orders for the ASP Tracker (verified live earlier); `read_products` hasn't been tried. The command names the refusal if not.
+- **Assumed:** Canadian Protein variants carry SKUs or barcodes that equal a product's SKU or GTIN here. If they don't, no matches are suggested and they are added by hand.
+
+### Open questions
+- The third later item, automated collection of other retailers' prices, is not started: the step 6 plan says it waits for D1 (counsel). Has that been answered?
+
+### Next step
+- Lesley commits and pushes, then runs `docs/server-queue.md` (now with `pricing:retail-prices`), and reviews the new suggestions under Matches.
+
 ## 2026-12-10: Lost Sales for Canadian Protein
 
 ### What changed

@@ -19,6 +19,10 @@ $PHP stock-forecast:run
 # 2. Why are there no Deal Funding demand events? Prints two counts, nothing else.
 $PHP tinker --execute='echo DB::table("deal_funding_asks")->count(), " asks, ", DB::table("demand_events")->where("source", "deal_funding")->count(), " events\n";'
 
+# 2b. Retailer prices, now from both Shopify stores. Prints listing and price counts per store, and matches suggested.
+#     If it says Shopify refused the Canadian Protein read, that token lacks read_products: tell Claude.
+$PHP pricing:retail-prices
+
 # 3. Which tools still run in the old app? Steps 7 and 8 need "lost-sales" to have moved.
 $PHP cutover:status
 
@@ -56,6 +60,7 @@ These are reviews, not commands.
 
 - **Deductions Tracker > Categories:** add a rule for each large "no rule matches" description.
 - **Pricing Intelligence > Retailer prices > Matches:** verify or reject the 95 suggested matches. A pair you reject isn't suggested again.
+- **Pricing Intelligence > Retailer prices > Matches:** after `pricing:retail-prices`, Canadian Protein suggestions appear here too.
 - **Pricing Intelligence > Retailer prices > Costco:** enter the Costco items, warehouse and Costco.ca. This tab is admin only.
 - **Canadian Protein Shopify Lost Sales:** after step 8, look at the top rows. Tell Claude which products shouldn't count (samples, merch, bundles), and they'll be excluded like BioSteel's.
 - **Stock Forecast:** after the run above, check the line under the date names the forecast and says how many products use the 30-day average. Forecast Accuracy Lab > Stock risk lists the products where the two verdicts differ.

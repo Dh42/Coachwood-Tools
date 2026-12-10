@@ -13,6 +13,7 @@ Lesley: "lets go ahead with your next suggestion", the first of the three later 
 | What counts | Nothing is excluded for Canadian Protein yet (BioSteel excludes merch and samples), and there is no RTD-to-PET rule. Exclusions go in `config/stockout.php` once the first results are seen | New |
 | Sweep | The 15-minute sweep for Canadian Protein is registered switched off. Nothing reads its rows yet, as for BioSteel | New |
 | Before the move | `stockout:derive-intervals` and `stockout:estimate-lost-sales` refuse another store until `cutover:move lost-sales`, because the old-app import copies those two tables whole | New |
+| Retailer prices | Canadian Protein's Shopify store is a second retailer price source in Pricing Intelligence (`shopify_cp`, "Canadian Protein Shopify"), read daily by `pricing:retail-prices` with the ASP Tracker's token. Matches are suggested from SKUs and barcodes and need a person to verify them, as for BioSteel | Phase 2 plan "BioSteel only for now" |
 
 ## 2026-12-10: Stock Forecast's verdict, and no Slack
 

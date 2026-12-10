@@ -86,5 +86,5 @@ Strength:
 ## Not built
 
 - Automated collectors for other retailers: these wait for D1 (counsel).
-- The Canadian Protein store: it can be added later as a second Shopify provider.
+- The Canadian Protein store: added 2026-12-10 as a second Shopify provider (`shopify_cp`).
 - The Costco value guard: dropped (D3).

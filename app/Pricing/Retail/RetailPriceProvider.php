@@ -12,7 +12,7 @@ namespace App\Pricing\Retail;
  */
 interface RetailPriceProvider
 {
-    /** The provider column: costco, shopify_bs, manual. */
+    /** The provider column: costco, shopify_bs, shopify_cp, manual. */
     public function key(): string;
 
     public function label(): string;

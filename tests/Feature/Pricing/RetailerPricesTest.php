@@ -28,6 +28,8 @@ class RetailerPricesTest extends TestCase
     {
         parent::setUp();
         config(['combined_shipping.brands.BS.store' => 'made-up-store.myshopify.com', 'combined_shipping.brands.BS.access_token' => 'made-up-token']);
+        // Canadian Protein's store is not set up unless a test says so.
+        config(['combined_shipping.brands.CP.store' => null, 'combined_shipping.brands.CP.access_token' => null]);
         $this->product = Product::create(['asin' => 'B0MADEUP01', 'sku' => 'MADE-UP-1', 'title' => 'Made-up Hydration Mix', 'type' => 'DRINK_FLAVORED', 'list_price' => 25, 'cost' => 10, 'active' => true]);
     }
 
@@ -52,6 +54,70 @@ class RetailerPricesTest extends TestCase
         $user->givePermissionTo('tool.pricing-intelligence');
 
         return $user;
+    }
+
+    private function setUpCanadianProtein(): void
+    {
+        config(['combined_shipping.brands.CP.store' => 'made-up-cp.myshopify.com', 'combined_shipping.brands.CP.access_token' => 'made-up-cp-token']);
+    }
+
+    public function test_a_store_that_is_not_set_up_is_skipped_not_failed(): void
+    {
+        Http::fake([self::SHOPIFY => Http::response(self::page([self::variant(11, '24.99')]))]);
+
+        $this->artisan('pricing:retail-prices')
+            ->expectsOutputToContain('Canadian Protein Shopify: skipped')
+            ->assertSuccessful();
+
+        $this->assertSame(['shopify_bs'], DB::table('retailer_listings')->pluck('provider')->all());
+    }
+
+    public function test_both_stores_are_read_and_kept_apart(): void
+    {
+        $this->setUpCanadianProtein();
+        $cp = [self::page([self::variant(11, '39.99', '49.99', 'made-up-1'), self::variant(12, '9.99')])];
+        Http::fake([
+            self::SHOPIFY => Http::response(self::page([self::variant(11, '24.99')])),
+            'made-up-cp.myshopify.com/*' => function () use (&$cp) {
+                return Http::response($cp[0]);
+            },
+        ]);
+
+        $this->artisan('pricing:retail-prices')
+            ->expectsOutputToContain('BioSteel Shopify: 1 listing(s)')
+            ->expectsOutputToContain('Canadian Protein Shopify: 2 listing(s), 2 new price(s)')
+            ->assertSuccessful();
+
+        // The same variant number in both stores is two listings.
+        $this->assertEqualsCanonicalizing(
+            [['shopify_bs', 'BioSteel Shopify'], ['shopify_cp', 'Canadian Protein Shopify']],
+            DB::table('retailer_listings')->where('retailer_product_id', '11')->get()->map(fn ($l) => [$l->provider, $l->retailer])->all(),
+        );
+        $cpListing = DB::table('retailer_listings')->where(['provider' => 'shopify_cp', 'retailer_product_id' => '11'])->sole();
+        $obs = DB::table('retailer_price_observations')->where('retailer_listing_id', $cpListing->id)->sole();
+        $this->assertSame(['shopify_cp', 49.99, 39.99], [$obs->provider, (float) $obs->regular_price, (float) $obs->promo_price]);
+        $this->assertTrue(DB::table('retailer_product_matches')->where(['retailer_listing_id' => $cpListing->id, 'product_id' => $this->product->id, 'suggested_by' => 'sku'])->exists());
+
+        // A variant leaving one store retires only that store's listing.
+        $cp = [self::page([self::variant(11, '39.99', '49.99', 'made-up-1')])];
+        $this->artisan('pricing:retail-prices')->assertSuccessful();
+
+        $this->assertSame(0, (int) DB::table('retailer_listings')->where(['provider' => 'shopify_cp', 'retailer_product_id' => '12'])->value('active'));
+        $this->assertSame(1, (int) DB::table('retailer_listings')->where(['provider' => 'shopify_bs', 'retailer_product_id' => '11'])->value('active'));
+    }
+
+    public function test_one_store_failing_fails_the_command_but_the_other_is_still_read(): void
+    {
+        $this->setUpCanadianProtein();
+        Http::fake([
+            self::SHOPIFY => Http::response(['errors' => [['message' => 'Made-up refusal']]]),
+            'made-up-cp.myshopify.com/*' => Http::response(self::page([self::variant(21, '9.99')])),
+        ]);
+
+        $this->artisan('pricing:retail-prices')
+            ->expectsOutputToContain('BioSteel Shopify: Shopify refused the product read')
+            ->expectsOutputToContain('Canadian Protein Shopify: 1 listing(s)')
+            ->assertExitCode(1);
     }
 
     public function test_the_shopify_pull_stores_price_states_marks_sales_and_suggests_matches(): void

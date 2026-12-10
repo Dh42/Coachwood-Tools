@@ -3,13 +3,15 @@
 namespace App\Pricing\Retail;
 
 use App\Services\CombinedShipping\ShopifyGraphQlClient;
+use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * BioSteel's own Shopify store (spec 10.4; Phase 2 plan answer: BioSteel
- * only for now). Read-only: every active product's variants with their price,
+ * One of our own Shopify stores (spec 10.4): BioSteel's, and since
+ * 2026-12-10 Canadian Protein's (the plan's "can be added later the same
+ * way"). Read-only: every active product's variants with their price,
  * compare-at price, SKU and barcode, through the store's existing GraphQL
- * client and token (brand BS).
+ * client and token (config/combined_shipping.php, brand BS or CP).
  *
  * A variant on sale (compare-at above price) has its compare-at as the
  * regular price and its price as the promotion price.
@@ -24,6 +26,12 @@ final class ShopifyRetailPriceProvider implements RetailPriceProvider
 
     public const RETAILER = 'BioSteel Shopify';
 
+    /** brand => [provider key, retailer name]. The order is the order they are read in. */
+    public const STORES = [
+        'BS' => [self::KEY, self::RETAILER],
+        'CP' => ['shopify_cp', 'Canadian Protein Shopify'],
+    ];
+
     private const QUERY = <<<'GQL'
         query RetailPrices($after: String) {
           products(first: 50, after: $after, query: "status:active") {
@@ -36,16 +44,33 @@ final class ShopifyRetailPriceProvider implements RetailPriceProvider
         }
         GQL;
 
-    public function __construct(private readonly ?ShopifyGraphQlClient $client = null) {}
+    public function __construct(private readonly ?ShopifyGraphQlClient $client = null, private readonly string $brand = 'BS')
+    {
+        if (! isset(self::STORES[$brand])) {
+            throw new InvalidArgumentException("No Shopify retailer price source for brand \"{$brand}\".");
+        }
+    }
+
+    /** @return list<string> every store's provider key */
+    public static function keys(): array
+    {
+        return array_column(self::STORES, 0);
+    }
+
+    /** Whether the brand's store and token are set. A store that isn't is skipped, not failed. */
+    public function configured(): bool
+    {
+        return filled(config("combined_shipping.brands.{$this->brand}.store")) && filled(config("combined_shipping.brands.{$this->brand}.access_token"));
+    }
 
     public function key(): string
     {
-        return self::KEY;
+        return self::STORES[$this->brand][0];
     }
 
     public function label(): string
     {
-        return self::RETAILER;
+        return self::STORES[$this->brand][1];
     }
 
     public function evidenceType(): string
@@ -55,7 +80,7 @@ final class ShopifyRetailPriceProvider implements RetailPriceProvider
 
     public function collect(): array
     {
-        $client = $this->client ?? new ShopifyGraphQlClient('BS');
+        $client = $this->client ?? new ShopifyGraphQlClient($this->brand);
         $client->ensureConfigured();
         $out = [];
         $after = null;
@@ -64,7 +89,7 @@ final class ShopifyRetailPriceProvider implements RetailPriceProvider
             $result = $client->query(self::QUERY, ['after' => $after]);
             if (! empty($result['errors']) || ($result['status'] ?? 200) >= 400 || ! isset($result['data']['products'])) {
                 $message = collect($result['errors'] ?? [])->map(fn ($e) => is_array($e) ? ($e['message'] ?? json_encode($e)) : (string) $e)->implode('; ');
-                throw new RuntimeException('Shopify (BioSteel) refused the product read: HTTP '.($result['status'] ?? '?').($message !== '' ? ', '.$message : '').'. The token needs read_products.');
+                throw new RuntimeException('Shopify refused the product read: HTTP '.($result['status'] ?? '?').($message !== '' ? ', '.$message : '').'. The token needs read_products.');
             }
 
             $page = $result['data']['products'];
@@ -91,9 +116,9 @@ final class ShopifyRetailPriceProvider implements RetailPriceProvider
 
         return [
             'listing' => [
-                'retailer' => self::RETAILER,
+                'retailer' => $this->label(),
                 'channel' => 'online',
-                'provider' => self::KEY,
+                'provider' => $this->key(),
                 'retailer_product_id' => $variantId,
                 'url' => $url ? $url.'?variant='.$variantId : null,
                 'title' => mb_substr(trim($product['title'].($variantTitle !== '' && $variantTitle !== 'Default Title' ? ' – '.$variantTitle : '')), 0, 255),

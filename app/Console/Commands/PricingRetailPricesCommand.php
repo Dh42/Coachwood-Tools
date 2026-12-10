@@ -12,7 +12,8 @@ use Throwable;
 
 /**
  * Reads the automated retailer price sources (Phase 2 step 6; spec 10.4):
- * today, BioSteel's own Shopify store, read-only. Each listing's price is
+ * our own Shopify stores (BioSteel and Canadian Protein), read-only. A store
+ * whose token isn't set is skipped with a line saying so. Each listing's price is
  * stored as a price state; listings the source no longer returns are marked
  * inactive. Then it suggests matches from SKUs and barcodes for a person to
  * review. A source that fails makes the command fail, so the scheduler
@@ -22,12 +23,18 @@ class PricingRetailPricesCommand extends Command
 {
     protected $signature = 'pricing:retail-prices';
 
-    protected $description = 'Reads the automated retailer price sources (BioSteel Shopify) and suggests product matches';
+    protected $description = 'Reads the automated retailer price sources (our Shopify stores) and suggests product matches';
 
     public function handle(RetailPriceStore $store, MatchSuggester $suggester): int
     {
         $failed = false;
         foreach ($this->providers() as $provider) {
+            if ($provider instanceof ShopifyRetailPriceProvider && ! $provider->configured()) {
+                $this->line($provider->label().': skipped, its store and token are not set.');
+
+                continue;
+            }
+
             try {
                 $rows = $provider->collect();
             } catch (Throwable $e) {
@@ -65,6 +72,6 @@ class PricingRetailPricesCommand extends Command
     /** @return list<RetailPriceProvider> */
     private function providers(): array
     {
-        return [app(ShopifyRetailPriceProvider::class)];
+        return array_map(fn (string $brand) => new ShopifyRetailPriceProvider(brand: $brand), array_keys(ShopifyRetailPriceProvider::STORES));
     }
 }
