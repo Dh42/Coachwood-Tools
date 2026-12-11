@@ -7,7 +7,6 @@ use App\Pricing\Retail\CostcoRetailPriceProvider;
 use App\Pricing\Retail\ManualRetailPriceProvider;
 use App\Pricing\Retail\RetailCsvParser;
 use App\Pricing\Retail\RetailPriceStore;
-use App\Pricing\Retail\ShopifyRetailPriceProvider;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -55,7 +54,7 @@ class RetailerPriceController extends Controller
             'tab' => $tab,
             'isAdmin' => $isAdmin,
             'reviewCount' => DB::table('retailer_product_matches')->whereIn('match_status', ['probable', 'needs_review'])->count(),
-            'lastPull' => DB::table('retailer_price_observations')->whereIn('provider', ShopifyRetailPriceProvider::keys())->max('last_seen_at'),
+            'lastPull' => DB::table('retailer_price_observations')->whereIn('evidence_type', ['api', 'page'])->max('last_seen_at'),
         ]);
     }
 
@@ -282,6 +281,11 @@ class RetailerPriceController extends Controller
             'verified' => $base()->where('retailer_product_matches.match_status', 'verified')
                 ->orderByRaw('retailer_product_matches.valid_to is not null')->orderBy('products.title')->get($columns),
             'products' => DB::table('products')->where('active', true)->orderBy('title')->get(['id', 'asin', 'title']),
+            // What the crawlers found that nobody has matched or rejected yet.
+            'unmatched' => DB::table('retailer_listings')->where('active', true)
+                ->whereIn('provider', DB::table('retailer_price_observations')->where('evidence_type', 'page')->distinct()->pluck('provider'))
+                ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('retailer_product_matches')->whereColumn('retailer_product_matches.retailer_listing_id', 'retailer_listings.id'))
+                ->orderBy('retailer')->orderBy('title')->get(['id', 'retailer', 'title', 'url', 'created_at']),
             'allListings' => DB::table('retailer_listings')->where('active', true)->orderBy('retailer')->orderBy('title')->get(['id', 'retailer', 'channel', 'title']),
         ];
     }

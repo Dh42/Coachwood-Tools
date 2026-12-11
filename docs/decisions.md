@@ -2,6 +2,18 @@
 
 Each entry records a decision that replaces or adds to a default in `docs/build-spec.md`. Where this file and the spec differ, this file wins. Newest first.
 
+## 2026-12-10: reading retailers' public sites
+
+Decided by Lesley: "Reading the public site is the only way", daily, for Walmart.ca, Costco.ca, healthyplanet.ca, Well.ca and nationalnutrition.ca, with others to follow; the crawler finds products itself and flags new ones. The crawler's manners below are Claude's defaults.
+
+| Topic | Decision | Replaces |
+| --- | --- | --- |
+| Automated collection | Retailer prices are read from retailers' public sites, daily, by `pricing:retail-prices` | D1 "no automated collection from third-party retailer sites"; the spec's "only after Lesley confirms the method with counsel". Lesley's message doesn't mention counsel |
+| Manners | The crawler says it is a bot, obeys robots.txt, pauses between requests, has a page ceiling, and stops when a site refuses it. It does not disguise itself, solve bot checks or sign in | New |
+| Blocked sites | Walmart.ca, healthyplanetcanada.com and nationalnutrition.ca refuse automated readers (tried 2026-12-10), so they aren't collected. Their prices stay manual or CSV unless the retailer or a data vendor offers a feed | New |
+| New products | A product a retailer adds becomes a listing on the next run and is listed under Matches until a person matches it. Nothing counts as evidence until then | New |
+| Use | Unchanged: retailer prices are evidence only, with no workflow for pressuring retailers on price | Spec, kept |
+
 ## 2026-12-10: Lost Sales for Canadian Protein
 
 Lesley: "lets go ahead with your next suggestion", the first of the three later items. These are defaults Claude chose; Lesley can change any of them.

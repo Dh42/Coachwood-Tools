@@ -1,5 +1,8 @@
 <?php
 
+use App\Pricing\Retail\Crawl\CostcoCaCrawler;
+use App\Pricing\Retail\Crawl\WellCaCrawler;
+
 /*
  * Pricing Intelligence (Phase 2, docs/phase-2-plan.md). Starting values
  * marked [A] in the plan; each can be changed here without a code change.
@@ -18,6 +21,27 @@ return [
     'tier_a_province' => 'ON',
     'daily_page_ceiling' => (int) env('PRICING_DAILY_PAGE_CEILING', 800),
     'revenue_ranking_days' => 90,
+
+    // Retailer price crawlers (decision 2026-12-10): `pricing:retail-prices`
+    // reads these retailers' public sites once a day. See
+    // App\Pricing\Retail\Crawl\PageFetcher for how it behaves.
+    'crawl' => [
+        // One class per retailer, read in this order. Tried 2026-12-10 and
+        // not here because the site refuses automated readers: Walmart.ca,
+        // healthyplanetcanada.com and nationalnutrition.ca.
+        'retailers' => [
+            WellCaCrawler::class,
+            CostcoCaCrawler::class,
+        ],
+        // Our brands, as retailers name them.
+        'brands' => ['BioSteel'],
+        // What the crawler calls itself. It says it is a bot; add a contact
+        // address after the name if a retailer should be able to reach us.
+        'user_agent' => env('PRICING_CRAWL_USER_AGENT', 'Mozilla/5.0 (compatible; RetailPriceCheck/1.0)'),
+        'pause_ms' => (int) env('PRICING_CRAWL_PAUSE_MS', 3000),
+        'max_pages' => (int) env('PRICING_CRAWL_MAX_PAGES', 150),   // per run, all retailers together
+        'timeout_seconds' => 40,
+    ],
 
     // Offers (step 5): getItemOffers, 0.5 requests a second [D].
     'offers_pause_ms' => 2100,

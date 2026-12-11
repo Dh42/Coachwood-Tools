@@ -7,6 +7,44 @@ Labels follow the old practice:
 - **from docs:** taken from documentation
 - **assumed:** not yet checked
 
+## 2026-12-10: reading Well.ca and Costco.ca; three retailers blocked
+
+### What changed
+- **Before this, verified:** Lesley committed the Canadian Protein retailer source as `98ae2f6` and pushed.
+- **Why:** Lesley answered the third later item: reading the public site is the only way; Walmart.ca, Costco.ca, healthyplanet.ca, Well.ca and nationalnutrition.ca, with others later; products change, so the crawler must find and flag them; daily; no accounts. Recorded in `docs/decisions.md`, replacing D1.
+- **What each site did (verified live from Lesley's computer, a handful of plain requests):**
+  - **Well.ca:** readable. Its BioSteel brand page lists every product with its price.
+  - **Costco.ca:** readable. The search page is built in the browser, but the sitemap lists product pages, and each page publishes schema.org data with the item number and price.
+  - **Walmart.ca:** refused, with a bot-check page.
+  - **healthyplanetcanada.com:** refused everything, robots.txt included (HTTP 403, a captcha service).
+  - **nationalnutrition.ca:** refused everything (HTTP 403, a "Just a moment" check).
+- **Built:** `App\Pricing\Retail\Crawl`: `PageFetcher`, `RobotsTxt`, `JsonLdProduct`, `RetailerCrawler`, `WellCaCrawler`, `CostcoCaCrawler`. They are `RetailPriceProvider`s, so `pricing:retail-prices` stores, retires and suggests as it does for Shopify.
+  - The crawler says it is a bot, obeys robots.txt, pauses 3 s, stops at 150 pages, and treats a refusal as "blocked" without retrying. It does nothing to get past a bot check.
+  - `--only=<key>` reads one source. Output names new listings to match.
+  - Matches tab: a "Found on retailer sites, not matched yet" list.
+  - `MatchSuggester`: a Costco.ca listing is suggested for the product its item number matches in the hand-kept Costco table.
+  - Migration `2026_12_23_000001` updates the task's description only.
+- **Not built:** collectors for the three sites that refuse. Their prices stay manual or CSV.
+
+### Tests
+- All 1,622 pass in parallel on SQLite. Pint is clean. No schema change, so no MariaDB run.
+- **New:** 10 in `RetailerCrawlTest`, on hand-written pages with made-up products. `RetailerPricesTest` set-up now switches the crawlers off.
+- **Verified live:** one real run of each crawler from Lesley's computer into the local database: 32 Well.ca listings and 9 Costco.ca listings, each with a price. The Matches tab wasn't opened in a browser.
+
+### Verified, from docs, assumed
+- **Assumed:** the server's address is treated like this computer's. A site can refuse a hosting address it allows from a home one.
+- **Assumed:** Well.ca's brand page shows every product on one page, and Costco.ca's products are all in its `_i_` sitemaps.
+- **Known limit:** neither site's regular and sale price are told apart, so a sale shows as a price change, not a promotion.
+
+### Open questions
+- Should the crawler's name carry a contact address (`PRICING_CRAWL_USER_AGENT`)? It is generic now, so no company detail goes to the retailers.
+- The hand-kept Costco table's Costco.ca price column now duplicates what the crawler reads. Keep both, or stop entering it?
+- For the three blocked retailers: is manual entry enough, or should Lesley ask them (or a price-data vendor) for a feed?
+- Which other retailers come next?
+
+### Next step
+- Lesley commits and pushes, runs `docs/server-queue.md`, then matches the new listings under Matches.
+
 ## 2026-12-10: Canadian Protein Shopify as a retailer price source
 
 ### What changed

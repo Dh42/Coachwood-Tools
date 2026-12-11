@@ -6,7 +6,7 @@
 --}}
 @php
     use App\Http\Controllers\Tools\PriceMonitor\RetailerPriceController as C;
-    $by = ['sku' => __('same SKU'), 'gtin' => __('same barcode')];
+    $by = ['sku' => __('same SKU'), 'gtin' => __('same barcode'), 'costco' => __('same Costco item number')];
 @endphp
 <x-card id="rp-queue" :title="__('To review')">
     <p class="muted text-sm mt-0">{{ __('Exact: the same product, flavour, format and size. Equivalent pack: the same product and format in another pack size; give the pack ratio (the retailer\'s units ÷ Amazon\'s, so 0.5 for a 12-pack against a 24). Related: a different format or assortment, shown for context and never used as evidence.') }}</p>
@@ -76,6 +76,26 @@
         </x-data-table>
     @endif
 </x-card>
+
+@if ($unmatched->isNotEmpty())
+    <x-card id="rp-unmatched" :title="__('Found on retailer sites, not matched yet (:n)', ['n' => $unmatched->count()])">
+        <p class="muted text-sm mt-0">{{ __('The daily read of retailer sites found these listings. Their prices are kept, but count for nothing until matched to an Amazon product below. A listing that matches nothing can be left here.') }}</p>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th scope="col">{{ __('Retailer') }}</th><th scope="col">{{ __('Listing') }}</th><th scope="col">{{ __('First seen') }}</th></tr></thead>
+                <tbody>
+                    @foreach ($unmatched as $l)
+                        <tr>
+                            <td>{{ $l->retailer }}</td>
+                            <td class="wrap-cell">@if ($l->url)<a href="{{ $l->url }}" target="_blank" rel="noopener noreferrer">{{ $l->title }}</a>@else{{ $l->title }}@endif</td>
+                            <td class="whitespace-nowrap">{{ \Illuminate\Support\Carbon::parse($l->created_at)->format('M j, Y') }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </x-card>
+@endif
 
 <x-card id="rp-add-match" :title="__('Add a match by hand')">
     @if ($allListings->isEmpty())

@@ -19,7 +19,9 @@ $PHP stock-forecast:run
 # 2. Why are there no Deal Funding demand events? Prints two counts, nothing else.
 $PHP tinker --execute='echo DB::table("deal_funding_asks")->count(), " asks, ", DB::table("demand_events")->where("source", "deal_funding")->count(), " events\n";'
 
-# 2b. Retailer prices, now from both Shopify stores. Prints listing and price counts per store, and matches suggested.
+# 2b. Retailer prices, now from both Shopify stores and from Well.ca and Costco.ca. Takes about 2 minutes.
+#     Prints listing and price counts per source, and matches suggested.
+#     If Well.ca or Costco.ca says "blocked", the site refuses requests from the server: tell Claude, don't retry.
 #     If it says Shopify refused the Canadian Protein read, that token lacks read_products: tell Claude.
 $PHP pricing:retail-prices
 
@@ -60,7 +62,7 @@ These are reviews, not commands.
 
 - **Deductions Tracker > Categories:** add a rule for each large "no rule matches" description.
 - **Pricing Intelligence > Retailer prices > Matches:** verify or reject the 95 suggested matches. A pair you reject isn't suggested again.
-- **Pricing Intelligence > Retailer prices > Matches:** after `pricing:retail-prices`, Canadian Protein suggestions appear here too.
+- **Pricing Intelligence > Retailer prices > Matches:** after `pricing:retail-prices`, Canadian Protein suggestions appear here too, and the Well.ca and Costco.ca listings are under "Found on retailer sites, not matched yet". Match each to its Amazon product with "Add a match by hand".
 - **Pricing Intelligence > Retailer prices > Costco:** enter the Costco items, warehouse and Costco.ca. This tab is admin only.
 - **Canadian Protein Shopify Lost Sales:** after step 8, look at the top rows. Tell Claude which products shouldn't count (samples, merch, bundles), and they'll be excluded like BioSteel's.
 - **Stock Forecast:** after the run above, check the line under the date names the forecast and says how many products use the 30-day average. Forecast Accuracy Lab > Stock risk lists the products where the two verdicts differ.

@@ -1,7 +1,7 @@
 {{--
     Pricing Intelligence: retailer prices and product matching (Phase 2 step 6;
     spec 10.4, 10.5). RetailerPriceController. Nothing here fetches anything;
-    BioSteel and Canadian Protein Shopify prices arrive with pricing:retail-prices.
+    Shopify and retailer-site prices arrive with pricing:retail-prices.
 --}}
 @php
     $tabs = [

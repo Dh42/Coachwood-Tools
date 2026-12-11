@@ -12,12 +12,12 @@ namespace App\Pricing\Retail;
  */
 interface RetailPriceProvider
 {
-    /** The provider column: costco, shopify_bs, shopify_cp, manual. */
+    /** The provider column: costco, shopify_bs, shopify_cp, wellca, costco_ca, manual. */
     public function key(): string;
 
     public function label(): string;
 
-    /** The evidence type its observations carry: api, feed, manual or import. */
+    /** The evidence type its observations carry: api, feed, page (read from the retailer's site), manual or import. */
     public function evidenceType(): string;
 
     /**

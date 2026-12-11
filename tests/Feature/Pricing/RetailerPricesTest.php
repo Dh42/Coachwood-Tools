@@ -28,6 +28,8 @@ class RetailerPricesTest extends TestCase
     {
         parent::setUp();
         config(['combined_shipping.brands.BS.store' => 'made-up-store.myshopify.com', 'combined_shipping.brands.BS.access_token' => 'made-up-token']);
+        // The retailer-site crawlers have their own tests (RetailerCrawlTest).
+        config(['pricing.crawl.retailers' => []]);
         // Canadian Protein's store is not set up unless a test says so.
         config(['combined_shipping.brands.CP.store' => null, 'combined_shipping.brands.CP.access_token' => null]);
         $this->product = Product::create(['asin' => 'B0MADEUP01', 'sku' => 'MADE-UP-1', 'title' => 'Made-up Hydration Mix', 'type' => 'DRINK_FLAVORED', 'list_price' => 25, 'cost' => 10, 'active' => true]);
